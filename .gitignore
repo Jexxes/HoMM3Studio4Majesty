@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+settings.local.json
+local_builds/
+exports/
+cache/
+build/
+dist/
+*.cam
+*.bcd
+*.lod
+*.def
+*.pak
+*.q
+*.zip
