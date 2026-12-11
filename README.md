@@ -1,6 +1,8 @@
 # HoMM3Studio4Majesty
 
-A standalone Python 3.12–3.14 (tested on 3.13) + PySide6 modding studio and Quest Pack builder for **Majesty Gold HD (Northern Expansion / MX)** that brings Heroes of Might & Magic III sprites, artifacts, heroes, monsters, spells, and custom Photoshop/After Effects animations into Majesty quests.
+A standalone Python 3.12–3.14 (tested on 3.13) + PySide6 modding studio and Quest Pack builder for **Majesty Gold HD (Northern Expansion / MX)** that brings Heroes of Might & Magic III sprites, artifacts, heroes, monsters, spells, and custom Photoshop/After Effects animations into Majesty through quests.
+
+It's currently quite barebones, but it will be updated with more features and hopefully some nice playable quests in not too long. Will also look into compatibility with openregent and mod managers etc. Until then, enjoy! 
 
 ## Copyright & Game Assets Notice
 
