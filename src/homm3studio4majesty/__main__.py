@@ -26,6 +26,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd")
 
     sub.add_parser("gui", help="Launch the PySide6 Studio GUI")
+    p_inst = sub.add_parser("install-gui", help="Launch the simple 1-screen Quest Installer Wizard")
+    p_inst.add_argument("--project", default=None, help="Optional path to a custom .project.json")
 
     p_exp = sub.add_parser("export", help="Export a sprite from a .cam or .lod to PNG seq / sheet / PSD")
     p_exp.add_argument("--source", required=True, help="Path to .cam or .lod archive")
@@ -60,6 +62,10 @@ def main(argv: list[str] | None = None) -> int:
         from .ui.main_window import run_gui
 
         return run_gui()
+    if args.cmd == "install-gui":
+        from .ui.installer_wizard import run_installer_gui
+
+        return run_installer_gui(initial_project=args.project)
 
     cfg = StudioConfig.load()
 

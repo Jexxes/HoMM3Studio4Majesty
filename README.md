@@ -73,7 +73,13 @@ Validate against SDK rules, inspect generated XML/GPL, compile with `Gplbcc.exe`
 
 ![Build & Package](Screenshots/BuildPackage.png)
 
-## Quick Start
+## Easy Installer (No Terminal Required)
+
+- **Portable `.exe` (no Python needed):** Download `HoMM3QuestInstaller_Windows.zip` from GitHub Releases, unzip it anywhere, and double-click **`HoMM3QuestInstaller.exe`**. Point it to your **Majesty Gold HD** and **HoMM3 Complete** folders (auto-detected for common Steam/GOG paths) and click **Install Quest to Majesty**.
+- **From source:** Double-click **`Install_Armageddons_Blade.bat`** (requires Python 3.12–3.14) to set up `.venv` automatically and open the same installer window.
+- To build the portable installer `.exe` yourself, run `.\BuildInstallerExe.bat`.
+
+## Quick Start (Full Studio & CLI)
 
 1. Create a Python 3.12–3.14 virtual environment (e.g., Python 3.13) and install dependencies:
    ```powershell

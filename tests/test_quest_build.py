@@ -1043,3 +1043,47 @@ def test_gravestones_and_custom_build_stages(tmp_path: Path) -> None:
         assert (t82.w, t82.h) == (72, 64)
     finally:
         pool.close()
+
+
+def test_quest_installer_wizard_validation(tmp_path: Path) -> None:
+    import os
+
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    from PySide6.QtWidgets import QApplication
+    from homm3studio4majesty.config import StudioConfig, normalize_homm3_data_dir
+    from homm3studio4majesty.ui.installer_wizard import QuestInstallerWindow
+
+    maj_dir = tmp_path / "MajestyHD"
+    (maj_dir / "Data").mkdir(parents=True)
+    (maj_dir / "SDK").mkdir(parents=True)
+    (maj_dir / "Data" / "maindata.cam").write_bytes(b"stub")
+    (maj_dir / "SDK" / "Gplbcc.exe").write_bytes(b"stub")
+
+    h3_root = tmp_path / "HoMM3Complete"
+    (h3_root / "Data").mkdir(parents=True)
+    (h3_root / "Data" / "H3sprite.lod").write_bytes(b"stub")
+
+    assert normalize_homm3_data_dir(h3_root) == h3_root / "Data"
+    assert normalize_homm3_data_dir(h3_root / "Data") == h3_root / "Data"
+
+    _app = QApplication.instance() or QApplication([])
+    cfg = StudioConfig(majesty_dir=str(tmp_path / "missing"), homm3_data_dir=str(tmp_path / "missing_h3"))
+    win = QuestInstallerWindow(config=cfg)
+    assert win.quest_combo.currentData() == "blade"
+    assert win.install_btn.isEnabled() is False
+
+    # Point to parent HoMM3 folder (normalize_homm3_data_dir resolves Data/) and valid Majesty folder
+    win.majesty_edit.setText(str(maj_dir))
+    win.homm3_edit.setText(str(h3_root))
+    assert win.install_btn.isEnabled() is True
+    assert "Ready" in win.majesty_status.text()
+    assert "Ready" in win.homm3_status.text()
+
+    # Switching to custom requires an existing JSON file
+    win.quest_combo.setCurrentIndex(win.quest_combo.findData("custom"))
+    assert win.install_btn.isEnabled() is False
+    custom_json = tmp_path / "custom.project.json"
+    custom_json.write_text("{}", encoding="utf-8")
+    win.custom_path_edit.setText(str(custom_json))
+    assert win.install_btn.isEnabled() is True
+    win.close()

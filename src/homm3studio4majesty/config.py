@@ -27,13 +27,34 @@ def _first_existing(candidates: list[Path]) -> str:
     return ""
 
 
+def normalize_homm3_data_dir(path: str | Path) -> Path:
+    """Resolve a user-chosen HoMM3 folder (either root or `Data`) to the directory holding `H3sprite.lod`."""
+    p = Path(path)
+    if (p / "H3sprite.lod").exists():
+        return p
+    if (p / "Data" / "H3sprite.lod").exists():
+        return p / "Data"
+    return p
+
+
+def _drive_candidates(rel_paths: tuple[str, ...]) -> list[Path]:
+    out: list[Path] = []
+    for drive in ("C:", "D:", "E:", "F:"):
+        for rel in rel_paths:
+            out.append(Path(f"{drive}\\{rel}"))
+    return out
+
+
 def _default_majesty_dir() -> str:
-    candidates = [
-        STUDIO_ROOT.parent,
-        Path(r"C:\GOG Games\Majesty Gold HD"),
-        Path(r"C:\Program Files (x86)\Steam\steamapps\common\Majesty HD"),
-        Path(r"C:\Program Files (x86)\GOG Galaxy\Games\Majesty Gold HD"),
-    ]
+    candidates = [STUDIO_ROOT.parent] + _drive_candidates(
+        (
+            r"GOG Games\Majesty Gold HD",
+            r"Program Files (x86)\Steam\steamapps\common\Majesty HD",
+            r"SteamLibrary\steamapps\common\Majesty HD",
+            r"Program Files (x86)\GOG Galaxy\Games\Majesty Gold HD",
+            r"Games\Majesty Gold HD",
+        )
+    )
     for p in candidates:
         if (p / "Data" / "maindata.cam").exists() or (p / "MajestyHD.exe").exists():
             return str(p)
@@ -41,12 +62,20 @@ def _default_majesty_dir() -> str:
 
 
 def _default_homm3_data_dir() -> str:
-    candidates = [
-        Path(r"C:\GOG Games\HoMM 3 Complete\Data"),
-        Path(r"C:\Games\HoMM 3 Complete\Data"),
-        Path(r"C:\Program Files (x86)\GOG Galaxy\Games\HoMM 3 Complete\Data"),
-    ]
-    return _first_existing(candidates)
+    candidates = _drive_candidates(
+        (
+            r"GOG Games\HoMM 3 Complete\Data",
+            r"Games\HoMM 3 Complete\Data",
+            r"Games\Heroes_3\HoMM 3 Complete\Data",
+            r"Program Files (x86)\GOG Galaxy\Games\HoMM 3 Complete\Data",
+            r"Program Files (x86)\3DO\Heroes 3\Data",
+            r"Program Files (x86)\Ubisoft\Heroes of Might and Magic III\Data",
+        )
+    )
+    for p in candidates:
+        if (p / "H3sprite.lod").exists():
+            return str(p)
+    return ""
 
 
 def _default_homm3_hd_data_dir() -> str:
