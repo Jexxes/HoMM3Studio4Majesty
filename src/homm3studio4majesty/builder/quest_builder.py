@@ -171,7 +171,6 @@ def build_quest_pack(
             has_buildings=has_buildings,
             has_characters=has_characters,
             has_cam=has_cam,
-            has_textdata_cam=False,
             has_items=has_items,
             has_overlays=has_overlays,
             has_projectiles=has_projectiles,

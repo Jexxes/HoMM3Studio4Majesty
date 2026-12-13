@@ -906,6 +906,9 @@ def test_armageddons_blade_story_quest_validates_and_generates() -> None:
     assert "HoMM3_Armageddons_Blade" in itm_xml
     assert "HoMM3_Lightning_Effector" in ov_xml
     assert "HoMM3_Lightning_Bolt" in act_xml
+    assert "if ($IsValidGamePiece(target)) center = target;" in gpl
+    assert "$GetUnitPlayerNumber(victim) != casterPlayer" in gpl
+    assert proj.quest_guid == "{B1ADE001-0001-4000-8000-000000000001}"
     assert "Five hostile faction strongholds" in txt_xml
     assert "HoMM3BladeQuest" in mqxml
 
@@ -957,71 +960,6 @@ def test_armageddons_blade_story_quest_validates_and_generates() -> None:
     assert proj.quest_logic.raw_gpl_extra == expected_extra
     assert panel.raw_extra_edit.toPlainText() == expected_extra
     panel.close()
-
-
-def test_guild_dialog_strt_smnu_and_xml_generation(tmp_path: Path) -> None:
-    from homm3studio4majesty.builder.xml_gen import generate_buildings_xml, generate_mqxml
-    from homm3studio4majesty.formats.dialog import (
-        build_guild_textdata_sections,
-        patch_guild_smnu,
-        patch_guild_strt,
-        read_strt,
-        resolve_guild_dialog_ids,
-        write_strt,
-    )
-
-    # STRT round-trip and patching
-    sample_entries = [(0, "RANGERS GUILD"), (1, "RECRUIT Ranger "), (2, "Recruit a Ranger "), (6, "Destroy this Rangers Guild."), (7, "15 of 72")]
-    raw_strt = write_strt(0x0200, sample_entries)
-    flags, parsed = read_strt(raw_strt)
-    assert flags == 0x0200
-    assert parsed == sample_entries
-    patched_strt = patch_guild_strt(raw_strt, "Castle Embassy", "Castle Knight")
-    _, patched_entries = read_strt(patched_strt)
-    assert dict(patched_entries)[0] == "CASTLE EMBASSY"
-    assert dict(patched_entries)[1] == "RECRUIT Castle Knight "
-    assert dict(patched_entries)[2] == "Recruit a Castle Knight "
-    assert dict(patched_entries)[6] == "Destroy this Castle Embassy."
-    assert dict(patched_entries)[7] == "15 of 72"
-
-    # SMNU hero portrait (set 1002) patching
-    fake_smnu = b"\x02\x00\x00\x00\x0c\x00\x00\x00AVH1\x0d\x00\x00\x00\xea\x03\x00\x00\x03\x00\x00\x00"
-    patched_smnu = patch_guild_smnu(fake_smnu, "HC10")
-    assert b"HC10\x0d\x00\x00\x00\xea\x03\x00\x00" in patched_smnu
-    assert b"AVH1" not in patched_smnu
-
-    # Guild dialog ID resolution + XML generation
-    proj = QuestProject.create_armageddons_blade_quest()
-    dids = resolve_guild_dialog_ids(proj)
-    assert dids == {
-        "HoMM3_Castle_Embassy": "HD01",
-        "HoMM3_Rampart_Embassy": "HD02",
-        "HoMM3_Tower_Embassy": "HD03",
-        "HoMM3_Conflux_Embassy": "HD04",
-    }
-    bld_xml = generate_buildings_xml(proj, guild_dialog_ids=dids)
-    for did in ("HD01", "HD02", "HD03", "HD04"):
-        assert f'<DialogID value="{did}"/>' in bld_xml
-    mqxml = generate_mqxml(
-        proj,
-        has_buildings=True,
-        has_characters=True,
-        has_cam=True,
-        has_textdata_cam=True,
-    )
-    assert "<CAM>Data/HoMM3BladeQuest_textdata.cam</CAM>" in mqxml
-
-    # If real textdata.cam is present, verify full CAM section generation against AP47
-    td_path = CFG.data_dir / "textdata.cam"
-    if td_path.exists():
-        sections = dict(build_guild_textdata_sections(proj, dids, td_path))
-        assert len(sections["SMNU"]) == 4
-        assert len(sections["STRT"]) == 4
-        smnu_map = {eid: blob for eid, _, blob in sections["SMNU"]}
-        assert b"HC10\x0d\x00\x00\x00\xea\x03\x00\x00" in smnu_map["HD01"]
-        assert b"HC12\x0d\x00\x00\x00\xea\x03\x00\x00" in smnu_map["HD02"]
-        assert b"HC15\x0d\x00\x00\x00\xea\x03\x00\x00" in smnu_map["HD03"]
-        assert b"HC17\x0d\x00\x00\x00\xea\x03\x00\x00" in smnu_map["HD04"]
 
 
 @pytest.mark.skipif(

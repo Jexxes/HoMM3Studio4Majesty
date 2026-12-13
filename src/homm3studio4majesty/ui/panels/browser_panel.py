@@ -344,6 +344,7 @@ class BrowserPanel(QWidget):
             self._current_sprite = None
             self.palette_view.set_palette(None)
             self.canvas.set_frame(None)
+            self.timeline.set_sprite(None)
             self.count_lbl.setText(f"Decode error ({key}): {exc}")
             return
 

@@ -21,14 +21,14 @@ def _xml_attr(val: str) -> str:
     return escape(val, {'"': "&quot;", "'": "&apos;"})
 
 
-def _building_xml_block(b: BuildingSpec, *, dialog_override: str = "") -> str:
+def _building_xml_block(b: BuildingSpec) -> str:
     help_id = _help_id(b.name)
     is_lair = b.kind == "lair"
     is_guild = b.kind == "guild"
 
     can_use = "Monster" if is_lair else "HumanPlayer"
     menu = "2" if not is_guild else "1"
-    dialog = b.dialog_id or dialog_override or ("APa5" if is_lair else ("AP47" if is_guild else "AP58"))
+    dialog = b.dialog_id or ("APa5" if is_lair else ("AP47" if is_guild else "AP58"))
     sound = b.default_sound or ("Lair" if is_lair else "Warriors_Guild")
 
     lines = [
@@ -91,12 +91,8 @@ def _building_xml_block(b: BuildingSpec, *, dialog_override: str = "") -> str:
     return "\n".join(lines)
 
 
-def generate_buildings_xml(
-    project: QuestProject,
-    guild_dialog_ids: dict[str, str] | None = None,
-) -> str:
-    overrides = guild_dialog_ids or {}
-    blocks = [_building_xml_block(b, dialog_override=overrides.get(b.name, "")) for b in project.buildings]
+def generate_buildings_xml(project: QuestProject) -> str:
+    blocks = [_building_xml_block(b) for b in project.buildings]
     body = "\n".join(blocks)
     return f"<Majesty>\n{body}\n</Majesty>\n"
 
@@ -447,7 +443,6 @@ def generate_mqxml(
     has_buildings: bool,
     has_characters: bool,
     has_cam: bool,
-    has_textdata_cam: bool = False,
     has_items: bool = False,
     has_overlays: bool = False,
     has_projectiles: bool = False,
@@ -471,8 +466,6 @@ def generate_mqxml(
         load_lines.append(f"          <Descriptions>Data/{pfx}_Items.xml</Descriptions>")
     if has_cam:
         load_lines.append(f"          <CAM>Data/{pfx}_maindata.cam</CAM>")
-    if has_textdata_cam:
-        load_lines.append(f"          <CAM>Data/{pfx}_textdata.cam</CAM>")
     load_lines.extend(
         [
             f"          <Strings>Data/{pfx}_Text.xml</Strings>",

@@ -444,13 +444,7 @@ def convert_unit_to_bundle(spec: UnitSpec, pool: ArchivePool) -> dict:
                 raise ValueError(f"Custom dead art for unit '{spec.name}' has no frames")
             d_scale = spec.dead_art.scale if spec.dead_art.scale > 0.0 else 1.0
             d_scaled = _scale_frame(d_fr, d_scale)
-            ys, xs = np.nonzero(d_scaled.picture[:, :, 3] >= 128)
-            if len(xs) > 0:
-                d_scaled.hx = int((xs.min() + xs.max()) // 2) - spec.dead_art.offset_x
-                d_scaled.hy = int(ys.max()) - spec.dead_art.offset_y
-            else:
-                d_scaled.hx = d_scaled.width // 2 - spec.dead_art.offset_x
-                d_scaled.hy = d_scaled.height - 1 - spec.dead_art.offset_y
+            _anchor_building_frame(d_scaled, (0, 0, 0, 0), spec.dead_art.offset_x, spec.dead_art.offset_y)
             dead_tid = len(frames_to_encode)
             frames_to_encode.append(d_scaled)
             frame_is_raw.append(False)

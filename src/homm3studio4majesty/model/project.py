@@ -691,6 +691,7 @@ class QuestProject:
         )
 
         return cls(
+            quest_guid="{A11FAC70-0001-4000-8000-000000000009}",
             quest_name="HOMM3_ALL_FACTNS",
             file_prefix="HoMM3AllFactions",
             display_name="HoMM3 All Factions: Clash of Erathia",
@@ -1280,6 +1281,7 @@ class QuestProject:
         )
 
         return cls(
+            quest_guid="{B1ADE001-0001-4000-8000-000000000001}",
             quest_name="HOMM3_ARM_BLADE",
             file_prefix="HoMM3BladeQuest",
             display_name="HoMM3 Quest: The Blade of Armageddon",
