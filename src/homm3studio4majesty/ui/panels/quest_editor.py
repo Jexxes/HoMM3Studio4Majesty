@@ -390,19 +390,22 @@ class QuestEditorPanel(QWidget):
         path, _ = QFileDialog.getOpenFileName(self, "Select Custom .q Map File", start_dir, "Majesty Quest Map (*.q)")
         if not path:
             return
+        prev_loading = self._loading
         self._loading = True
-        idx = self.tpl_combo.findData(path)
-        if idx >= 0:
-            self.tpl_combo.setCurrentIndex(idx)
-        else:
-            try:
-                entry = read_q_entry_name(path)
-                self.tpl_combo.addItem(f"{path} (max {len(entry)} chars)", path)
-                self.tpl_combo.setCurrentIndex(self.tpl_combo.count() - 1)
-            except Exception:
-                self.tpl_combo.setCurrentText(path)
-        self.project.template_q = path
-        self._loading = False
+        try:
+            idx = self.tpl_combo.findData(path)
+            if idx >= 0:
+                self.tpl_combo.setCurrentIndex(idx)
+            else:
+                try:
+                    entry = read_q_entry_name(path)
+                    self.tpl_combo.addItem(f"{path} (max {len(entry)} chars)", path)
+                    self.tpl_combo.setCurrentIndex(self.tpl_combo.count() - 1)
+                except Exception:
+                    self.tpl_combo.setCurrentText(path)
+            self.project.template_q = path
+        finally:
+            self._loading = prev_loading
         self._update_entry_length_status()
         self.project_changed.emit()
 
@@ -418,33 +421,36 @@ class QuestEditorPanel(QWidget):
         self.refresh_all()
 
     def refresh_all(self) -> None:
+        prev_loading = self._loading
         self._loading = True
-        self._populate_templates()
+        try:
+            self._populate_templates()
 
-        self.qname_edit.setText(self.project.quest_name)
-        self.prefix_edit.setText(self.project.file_prefix)
-        self.disp_edit.setText(self.project.display_name)
-        self.diff_combo.setCurrentText(self.project.difficulty)
-        idx = self.tpl_combo.findData(self.project.template_q)
-        if idx >= 0:
-            self.tpl_combo.setCurrentIndex(idx)
-        else:
-            self.tpl_combo.setCurrentText(self.project.template_q)
-        self.short_edit.setText(self.project.short_description)
-        self.long_edit.setPlainText(self.project.long_description)
-        self.long_preview.setPlainText(self.project.long_description.replace("[newline]", "\n"))
-        self.win_edit.setText(self.project.win_message)
-        self.loss_edit.setText(self.project.loss_message)
-        self.intro_chat_edit.setText(self.project.quest_logic.intro_chat_message)
+            self.qname_edit.setText(self.project.quest_name)
+            self.prefix_edit.setText(self.project.file_prefix)
+            self.disp_edit.setText(self.project.display_name)
+            self.diff_combo.setCurrentText(self.project.difficulty)
+            idx = self.tpl_combo.findData(self.project.template_q)
+            if idx >= 0:
+                self.tpl_combo.setCurrentIndex(idx)
+            else:
+                self.tpl_combo.setCurrentText(self.project.template_q)
+            self.short_edit.setText(self.project.short_description)
+            self.long_edit.setPlainText(self.project.long_description)
+            self.long_preview.setPlainText(self.project.long_description.replace("[newline]", "\n"))
+            self.win_edit.setText(self.project.win_message)
+            self.loss_edit.setText(self.project.loss_message)
+            self.intro_chat_edit.setText(self.project.quest_logic.intro_chat_message)
 
-        self._refresh_choice_combos()
-        self._refresh_rest_list(select_row=0 if self.project.quest_logic.restrictions else -1)
-        self._refresh_wave_list(select_row=0 if self.project.quest_logic.waves else -1)
-        self._refresh_obj_list(select_row=0 if self.project.quest_logic.objectives else -1)
+            self._refresh_choice_combos()
+            self._refresh_rest_list(select_row=0 if self.project.quest_logic.restrictions else -1)
+            self._refresh_wave_list(select_row=0 if self.project.quest_logic.waves else -1)
+            self._refresh_obj_list(select_row=0 if self.project.quest_logic.objectives else -1)
 
-        self.raw_init_edit.setPlainText(self.project.quest_logic.raw_gpl_init)
-        self.raw_extra_edit.setPlainText(self.project.quest_logic.raw_gpl_extra)
-        self._loading = False
+            self.raw_init_edit.setPlainText(self.project.quest_logic.raw_gpl_init)
+            self.raw_extra_edit.setPlainText(self.project.quest_logic.raw_gpl_extra)
+        finally:
+            self._loading = prev_loading
 
         self._update_entry_length_status()
         self.refresh_spawns_summary()
@@ -525,13 +531,16 @@ class QuestEditorPanel(QWidget):
             w.setEnabled(has_sel)
         if not has_sel:
             return
+        prev_loading = self._loading
         self._loading = True
-        r = rests[row]
-        self.rest_unit_combo.setCurrentText(r.unit_name)
-        self.rest_mode_combo.setCurrentText(r.mode)
-        self.rest_limit_spin.setValue(r.limit)
-        self.rest_limit_spin.setEnabled(r.mode == "limit")
-        self._loading = False
+        try:
+            r = rests[row]
+            self.rest_unit_combo.setCurrentText(r.unit_name)
+            self.rest_mode_combo.setCurrentText(r.mode)
+            self.rest_limit_spin.setValue(r.limit)
+            self.rest_limit_spin.setEnabled(r.mode == "limit")
+        finally:
+            self._loading = prev_loading
 
     def _add_restriction(self) -> None:
         self.project.quest_logic.restrictions.append(BuildingRestrictionSpec())
@@ -591,18 +600,21 @@ class QuestEditorPanel(QWidget):
             widget.setEnabled(has_sel)
         if not has_sel:
             return
+        prev_loading = self._loading
         self._loading = True
-        w = waves[row]
-        self.wave_name_edit.setText(w.name)
-        self.wave_delay_spin.setValue(w.delay_ms)
-        self.wave_repeat_spin.setValue(w.repeat_interval_ms)
-        self.wave_unit_combo.setCurrentText(w.unit_name)
-        self.wave_count_spin.setValue(w.count)
-        self.wave_min_dist_spin.setValue(w.min_dist)
-        self.wave_max_dist_spin.setValue(w.max_dist)
-        self.wave_beacon_chk.setChecked(w.minimap_beacon)
-        self.wave_chat_edit.setText(w.chat_message)
-        self._loading = False
+        try:
+            w = waves[row]
+            self.wave_name_edit.setText(w.name)
+            self.wave_delay_spin.setValue(w.delay_ms)
+            self.wave_repeat_spin.setValue(w.repeat_interval_ms)
+            self.wave_unit_combo.setCurrentText(w.unit_name)
+            self.wave_count_spin.setValue(w.count)
+            self.wave_min_dist_spin.setValue(w.min_dist)
+            self.wave_max_dist_spin.setValue(w.max_dist)
+            self.wave_beacon_chk.setChecked(w.minimap_beacon)
+            self.wave_chat_edit.setText(w.chat_message)
+        finally:
+            self._loading = prev_loading
 
     def _add_wave(self) -> None:
         idx = len(self.project.quest_logic.waves) + 1
@@ -673,16 +685,19 @@ class QuestEditorPanel(QWidget):
         if not (0 <= row < len(objs)):
             self._update_obj_field_states(None)
             return
+        prev_loading = self._loading
         self._loading = True
-        obj = objs[row]
-        self.obj_kind_combo.setCurrentText(obj.kind)
-        self.obj_targets_edit.setText(", ".join(obj.target_names))
-        self.obj_days_spin.setValue(obj.days)
-        self.obj_gold_spin.setValue(obj.gold_amount)
-        self.obj_interval_spin.setValue(obj.check_interval_ms)
-        self.obj_chat_edit.setText(obj.victory_chat_message)
-        self._update_obj_field_states(obj.kind)
-        self._loading = False
+        try:
+            obj = objs[row]
+            self.obj_kind_combo.setCurrentText(obj.kind)
+            self.obj_targets_edit.setText(", ".join(obj.target_names))
+            self.obj_days_spin.setValue(obj.days)
+            self.obj_gold_spin.setValue(obj.gold_amount)
+            self.obj_interval_spin.setValue(obj.check_interval_ms)
+            self.obj_chat_edit.setText(obj.victory_chat_message)
+            self._update_obj_field_states(obj.kind)
+        finally:
+            self._loading = prev_loading
 
     def _add_objective(self) -> None:
         self.project.quest_logic.objectives.append(QuestObjectiveSpec())

@@ -717,3 +717,391 @@ def test_build_refuses_non_empty_unrelated_out_dir(tmp_path: Path) -> None:
     assert not res.success
     assert any("Refusing to overwrite" in line for line in res.log)
     assert (dirty_out / "important.txt").read_text(encoding="utf-8") == "keep"
+
+
+def test_all_factions_template_validates_and_generates() -> None:
+    from homm3studio4majesty.builder.gpl_gen import generate_dat, generate_gpl
+    from homm3studio4majesty.builder.xml_gen import (
+        generate_actions_xml,
+        generate_buildings_xml,
+        generate_characters_xml,
+        generate_items_xml,
+        generate_mqxml,
+        generate_overlays_xml,
+        generate_text_xml,
+    )
+
+    proj = QuestProject.create_all_factions_template()
+    assert len(proj.buildings) == 9
+    assert {b.art.entry for b in proj.buildings} == {
+        "AVCCASZ0.def",
+        "AVCRAMZ0.def",
+        "AVCTOWZ0.def",
+        "AVChforZ.def",
+        "AVCINFZ0.def",
+        "AVCNECZ0.def",
+        "AVCDUNZ0.def",
+        "AVCSTRZ0.def",
+        "AVCFORZ0.def",
+    }
+    assert len(proj.units) == 18
+    assert {u.art.entry for u in proj.units} == {f"AH{i:02d}_.def" for i in range(18)}
+    assert all(u.art.scale >= 1.10 for u in proj.units)
+    assert all(b.art.scale == 1.15 for b in proj.buildings)
+    bolt = next(e for e in proj.effects if e.name == "HoMM3_Lightning_Effector")
+    assert bolt.template_effect_id == "WRC1"
+    assert bolt.art.entry == "C03SPA0.def"
+    assert bolt.anchor_mode == "bolt"
+
+    issues = validate_project(proj, CFG)
+    if not CFG.gplbcc_path.exists():
+        issues = [
+            i
+            for i in issues
+            if "Gplbcc.exe not found" not in i.message and "Template .q file not found" not in i.message
+        ]
+    assert issues == []
+
+    dat = generate_dat(proj)
+    gpl = generate_gpl(proj)
+    bld_xml = generate_buildings_xml(proj)
+    chr_xml = generate_characters_xml(proj)
+    itm_xml = generate_items_xml(proj)
+    ov_xml = generate_overlays_xml(proj)
+    act_xml = generate_actions_xml(proj)
+    txt_xml = generate_text_xml(proj)
+    mqxml = generate_mqxml(
+        proj,
+        has_buildings=True,
+        has_characters=True,
+        has_cam=True,
+        has_items=True,
+        has_overlays=True,
+        has_projectiles=False,
+        has_actions=True,
+        has_dat=True,
+    )
+
+    for text in (dat, gpl, bld_xml):
+        assert "HoMM3_Conflux_Embassy" in text
+    for text in (dat, chr_xml):
+        assert "HoMM3_Elementalist_Hero" in text
+        assert "HoMM3_Planeswalker_Hero" in text
+    assert '<Multiplier value="1.5"/>' in bld_xml
+    assert "AP47" in bld_xml
+    assert mqxml.index("_Characters.xml") < mqxml.index("_Buildings.xml")
+    assert "HoMM3_Sword_Of_Hellfire" in itm_xml
+    assert "HoMM3_Lightning_Effector" in ov_xml
+    assert "HoMM3_Lightning_Bolt" in act_xml
+    assert "All nine Heroes III factions" in txt_xml
+    assert "HoMM3 All Factions" in mqxml
+    assert "HoMM3AllFactions" in mqxml
+
+    saved_path = Path(__file__).resolve().parents[1] / "projects" / "HoMM3AllFactions.project.json"
+    loaded = QuestProject.load(saved_path)
+    assert loaded.quest_name == proj.quest_name
+    assert len(loaded.buildings) == 9
+    assert len(loaded.units) == 18
+
+
+def test_armageddons_blade_story_quest_validates_and_generates() -> None:
+    from homm3studio4majesty.builder.gpl_gen import generate_dat, generate_gpl
+    from homm3studio4majesty.builder.xml_gen import (
+        generate_actions_xml,
+        generate_buildings_xml,
+        generate_characters_xml,
+        generate_items_xml,
+        generate_mqxml,
+        generate_overlays_xml,
+        generate_text_xml,
+    )
+
+    proj = QuestProject.create_armageddons_blade_quest()
+    assert len(proj.buildings) == 9
+    assert {b.art.entry for b in proj.buildings} == {
+        "AVCCASZ0.def",
+        "AVCRAMZ0.def",
+        "AVCTOWZ0.def",
+        "AVChforZ.def",
+        "AVCINFZ0.def",
+        "AVCNECZ0.def",
+        "AVCDUNZ0.def",
+        "AVCSTRZ0.def",
+        "AVCFORZ0.def",
+    }
+    assert len(proj.units) == 19
+    assert {u.art.entry for u in proj.units} == {f"AH{i:02d}_.def" for i in range(18)}
+
+    xeron = next(u for u in proj.units if u.name == "HoMM3_Xeron_Boss")
+    assert xeron.kind == "boss"
+    assert xeron.place_count == 0
+    assert xeron.victory_on_death is False
+
+    blade = next(it for it in proj.items if it.name == "HoMM3_Armageddons_Blade")
+    assert blade.artifact_index == 128
+    assert blade.placement_mode == "unit"
+    assert blade.placement_target == "HoMM3_Xeron_Boss"
+
+    issues = validate_project(proj, CFG)
+    if not CFG.gplbcc_path.exists():
+        issues = [
+            i
+            for i in issues
+            if "Gplbcc.exe not found" not in i.message and "Template .q file not found" not in i.message
+        ]
+    assert issues == []
+
+    dat = generate_dat(proj)
+    gpl = generate_gpl(proj)
+    bld_xml = generate_buildings_xml(proj)
+    chr_xml = generate_characters_xml(proj)
+    itm_xml = generate_items_xml(proj)
+    ov_xml = generate_overlays_xml(proj)
+    act_xml = generate_actions_xml(proj)
+    txt_xml = generate_text_xml(proj)
+    mqxml = generate_mqxml(
+        proj,
+        has_buildings=True,
+        has_characters=True,
+        has_cam=True,
+        has_items=True,
+        has_overlays=True,
+        has_projectiles=False,
+        has_actions=True,
+        has_dat=True,
+    )
+
+    assert "HoMM3Blade_StageCheck" in gpl
+    assert '$CreateNewInventoryItem("HoMM3_Armageddons_Blade", boss)' in gpl
+    assert '$AgentHasInventoryItem("HoMM3_Armageddons_Blade", hero)' in gpl
+    assert "$DeclareVictory" in gpl
+    for edge in ("#North", "#South", "#East", "#West"):
+        assert f"$RandomEdgeCoord({edge})" in gpl
+    assert gpl.count("$RandomEdgeCoord(") == 12
+    assert gpl.count('escort = $SpawnUnit(palace, "HoMM3_Demoniac"') == 6
+    assert gpl.count('escort = $SpawnUnit(palace, "HoMM3_Heretic"') == 6
+    # Verify no `return` statement inside any `foreach` block in generated GPL
+    in_foreach = False
+    depth = 0
+    for line in gpl.splitlines():
+        low = line.strip().lower()
+        if low.startswith("foreach "):
+            in_foreach = True
+            depth = 0
+        elif in_foreach:
+            if low == "begin":
+                depth += 1
+            elif low == "end":
+                if depth == 0:
+                    in_foreach = False
+                else:
+                    depth -= 1
+                    if depth == 0:
+                        in_foreach = False
+            elif low.startswith("return"):
+                raise AssertionError(f"Forbidden `return` inside foreach: {line}")
+
+    assert "HoMM3_Xeron_Boss" in dat and "HoMM3_Xeron_Boss" in chr_xml
+    assert "HoMM3_Conflux_Embassy" in bld_xml
+    assert "HoMM3_Armageddons_Blade" in itm_xml
+    assert "HoMM3_Lightning_Effector" in ov_xml
+    assert "HoMM3_Lightning_Bolt" in act_xml
+    assert "Five hostile faction strongholds" in txt_xml
+    assert "HoMM3BladeQuest" in mqxml
+
+    saved_path = Path(__file__).resolve().parents[1] / "projects" / "HoMM3BladeQuest.project.json"
+    loaded = QuestProject.load(saved_path)
+    assert loaded.quest_name == proj.quest_name
+    assert len(loaded.buildings) == 9
+    assert len(loaded.units) == 19
+    assert len(loaded.items) == 7
+
+    # Verify all 6 HoMM3 spells, WRC1 Lightning Bolt template, and unique hero stats
+    assert {sp.name for sp in proj.spells} == {
+        "HoMM3_Death_Ripple",
+        "HoMM3_Lightning_Bolt",
+        "HoMM3_Bless",
+        "HoMM3_Cure",
+        "HoMM3_Fireball",
+        "HoMM3_Frost_Ring",
+    }
+    bolt = next(e for e in proj.effects if e.name == "HoMM3_Lightning_Effector")
+    assert bolt.template_effect_id == "WRC1"
+    assert bolt.art.entry == "C03SPA0.def"
+    assert bolt.anchor_mode == "bolt"
+    ranger = next(u for u in proj.units if u.name == "HoMM3_Ranger_Hero")
+    druid = next(u for u in proj.units if u.name == "HoMM3_Druid_Hero")
+    beastmaster = next(u for u in proj.units if u.name == "HoMM3_Beastmaster")
+    barbarian = next(u for u in proj.units if u.name == "HoMM3_Barbarian")
+    assert ranger.attack_max_range > 1
+    assert druid.allowed_spells == ["HoMM3_Cure"]
+    assert druid.attack_max_range > 1
+    assert druid.weapon_damage >= 3
+    bolt_casters = {u.name for u in proj.units if "HoMM3_Lightning_Bolt" in u.allowed_spells}
+    assert bolt_casters == {"HoMM3_Wizard_Hero", "HoMM3_Alchemist_Hero", "HoMM3_Battle_Mage"}
+    assert beastmaster.max_hp >= 200
+    assert barbarian.resist_critical is True
+
+    # Regression check: QuestEditorPanel.set_project must NOT wipe raw_gpl_extra via nested _loading reset
+    import os
+
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    from PySide6.QtWidgets import QApplication
+    from homm3studio4majesty.ui.panels.quest_editor import QuestEditorPanel
+
+    _app = QApplication.instance() or QApplication([])
+    panel = QuestEditorPanel(QuestProject.create_starter_sample(), CFG)
+    expected_extra = proj.quest_logic.raw_gpl_extra
+    assert "Function HoMM3Blade_StageCheck()" in expected_extra
+    panel.set_project(proj)
+    assert proj.quest_logic.raw_gpl_extra == expected_extra
+    assert panel.raw_extra_edit.toPlainText() == expected_extra
+    panel.close()
+
+
+def test_guild_dialog_strt_smnu_and_xml_generation(tmp_path: Path) -> None:
+    from homm3studio4majesty.builder.xml_gen import generate_buildings_xml, generate_mqxml
+    from homm3studio4majesty.formats.dialog import (
+        build_guild_textdata_sections,
+        patch_guild_smnu,
+        patch_guild_strt,
+        read_strt,
+        resolve_guild_dialog_ids,
+        write_strt,
+    )
+
+    # STRT round-trip and patching
+    sample_entries = [(0, "RANGERS GUILD"), (1, "RECRUIT Ranger "), (2, "Recruit a Ranger "), (6, "Destroy this Rangers Guild."), (7, "15 of 72")]
+    raw_strt = write_strt(0x0200, sample_entries)
+    flags, parsed = read_strt(raw_strt)
+    assert flags == 0x0200
+    assert parsed == sample_entries
+    patched_strt = patch_guild_strt(raw_strt, "Castle Embassy", "Castle Knight")
+    _, patched_entries = read_strt(patched_strt)
+    assert dict(patched_entries)[0] == "CASTLE EMBASSY"
+    assert dict(patched_entries)[1] == "RECRUIT Castle Knight "
+    assert dict(patched_entries)[2] == "Recruit a Castle Knight "
+    assert dict(patched_entries)[6] == "Destroy this Castle Embassy."
+    assert dict(patched_entries)[7] == "15 of 72"
+
+    # SMNU hero portrait (set 1002) patching
+    fake_smnu = b"\x02\x00\x00\x00\x0c\x00\x00\x00AVH1\x0d\x00\x00\x00\xea\x03\x00\x00\x03\x00\x00\x00"
+    patched_smnu = patch_guild_smnu(fake_smnu, "HC10")
+    assert b"HC10\x0d\x00\x00\x00\xea\x03\x00\x00" in patched_smnu
+    assert b"AVH1" not in patched_smnu
+
+    # Guild dialog ID resolution + XML generation
+    proj = QuestProject.create_armageddons_blade_quest()
+    dids = resolve_guild_dialog_ids(proj)
+    assert dids == {
+        "HoMM3_Castle_Embassy": "HD01",
+        "HoMM3_Rampart_Embassy": "HD02",
+        "HoMM3_Tower_Embassy": "HD03",
+        "HoMM3_Conflux_Embassy": "HD04",
+    }
+    bld_xml = generate_buildings_xml(proj, guild_dialog_ids=dids)
+    for did in ("HD01", "HD02", "HD03", "HD04"):
+        assert f'<DialogID value="{did}"/>' in bld_xml
+    mqxml = generate_mqxml(
+        proj,
+        has_buildings=True,
+        has_characters=True,
+        has_cam=True,
+        has_textdata_cam=True,
+    )
+    assert "<CAM>Data/HoMM3BladeQuest_textdata.cam</CAM>" in mqxml
+
+    # If real textdata.cam is present, verify full CAM section generation against AP47
+    td_path = CFG.data_dir / "textdata.cam"
+    if td_path.exists():
+        sections = dict(build_guild_textdata_sections(proj, dids, td_path))
+        assert len(sections["SMNU"]) == 4
+        assert len(sections["STRT"]) == 4
+        smnu_map = {eid: blob for eid, _, blob in sections["SMNU"]}
+        assert b"HC10\x0d\x00\x00\x00\xea\x03\x00\x00" in smnu_map["HD01"]
+        assert b"HC12\x0d\x00\x00\x00\xea\x03\x00\x00" in smnu_map["HD02"]
+        assert b"HC15\x0d\x00\x00\x00\xea\x03\x00\x00" in smnu_map["HD03"]
+        assert b"HC17\x0d\x00\x00\x00\xea\x03\x00\x00" in smnu_map["HD04"]
+
+
+@pytest.mark.skipif(
+    not (CFG.data_dir / "maindata.cam").exists(),
+    reason="Majesty maindata.cam not found",
+)
+def test_gravestones_and_custom_build_stages(tmp_path: Path) -> None:
+    from homm3studio4majesty.art.converters import convert_building_to_bundle, convert_unit_to_bundle
+    from homm3studio4majesty.formats.cam import build_cam_bytes
+    from homm3studio4majesty.formats.imag import merge_bundles, read_imag
+    from homm3studio4majesty.formats.tile import decode_splt, parse_tile_header
+
+    unit_psd = _make_test_psd(tmp_path, "UnitSprite", 48, 48)
+    bldg_psd = _make_test_psd(tmp_path, "MainBldg", 96, 96)
+    stage1_psd = _make_test_psd(tmp_path, "Stage1", 60, 40)
+    stage2_psd = _make_test_psd(tmp_path, "Stage2", 72, 64)
+
+    pool = ArchivePool(CFG)
+    try:
+        hero = UnitSpec(
+            id="BH90",
+            name="Test_Gravestone_Hero",
+            display_name="Test Hero",
+            kind="hero",
+            template_unit_id="AVL1",
+            image_id="HT90",
+            art=ArtSourceSpec(kind="imported_psd", archive=str(unit_psd), entry="", scale=1.0),
+            dead_art_mode="gravestone",
+        )
+        enemy = UnitSpec(
+            id="BK90",
+            name="Test_Gravestone_Enemy",
+            display_name="Test Enemy",
+            kind="monster",
+            template_unit_id="BVP1",
+            image_id="HT91",
+            art=ArtSourceSpec(kind="imported_psd", archive=str(unit_psd), entry="", scale=1.0),
+            dead_art_mode="gravestone",
+        )
+        hero_bundle = convert_unit_to_bundle(hero, pool)
+        enemy_bundle = convert_unit_to_bundle(enemy, pool)
+        cam = CamArchive(build_cam_bytes(merge_bundles([hero_bundle, enemy_bundle])))
+
+        h_dead = read_imag(cam.find("IMAG", "HT90")).get_set(224)
+        e_dead = read_imag(cam.find("IMAG", "HT91")).get_set(224)
+        assert h_dead is not None and e_dead is not None
+        h_th = parse_tile_header(cam.get_by_index("TILE", h_dead.blocks[0].frames[0].tile_id))
+        e_th = parse_tile_header(cam.get_by_index("TILE", e_dead.blocks[0].frames[0].tile_id))
+        assert (h_th.w, h_th.h) == (35, 33)
+        assert (e_th.w, e_th.h) == (35, 33)
+        h_pal = decode_splt(cam.get_by_index("SPLT", h_th.pal))
+        e_pal = decode_splt(cam.get_by_index("SPLT", e_th.pal))
+        assert not (h_pal == e_pal).all()
+
+        # Custom construction stages (sets 80..82)
+        bldg = BuildingSpec(
+            id="BG90",
+            name="Test_BuildStage_Guild",
+            display_name="Test Guild",
+            kind="guild",
+            template_building_id="ABV1",
+            image_id="HB90",
+            art=ArtSourceSpec(kind="imported_psd", archive=str(bldg_psd), entry="", scale=1.0),
+            build_stage_arts=[
+                ArtSourceSpec(kind="imported_psd", archive=str(stage1_psd), entry="", scale=1.0),
+                ArtSourceSpec(kind="imported_psd", archive=str(stage2_psd), entry="", scale=1.0),
+            ],
+        )
+        b_bundle = convert_building_to_bundle(bldg, pool)
+        b_cam = CamArchive(build_cam_bytes(merge_bundles([b_bundle])))
+        b_imag = read_imag(b_cam.find("IMAG", "HB90"))
+        s80 = b_imag.get_set(80)
+        s81 = b_imag.get_set(81)
+        s82 = b_imag.get_set(82)
+        assert s80 is not None and s81 is not None and s82 is not None
+        t80 = parse_tile_header(b_cam.get_by_index("TILE", s80.blocks[0].frames[0].tile_id))
+        t81 = parse_tile_header(b_cam.get_by_index("TILE", s81.blocks[0].frames[0].tile_id))
+        t82 = parse_tile_header(b_cam.get_by_index("TILE", s82.blocks[0].frames[0].tile_id))
+        assert (t80.w, t80.h) == (60, 40)
+        assert (t81.w, t81.h) == (72, 64)
+        assert (t82.w, t82.h) == (72, 64)
+    finally:
+        pool.close()

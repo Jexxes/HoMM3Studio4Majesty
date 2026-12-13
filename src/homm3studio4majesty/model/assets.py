@@ -110,6 +110,7 @@ class BuildingSpec:
     template_building_id: str = "BBB3"  # Majesty template (BBB3=Ancient Castle, ABG1=Library, ABV1=Warriors Guild)
     image_id: str = "HC00"  # 4-char IMAG ID in quest .cam
     art: ArtSourceSpec = field(default_factory=ArtSourceSpec)
+    build_stage_arts: list[ArtSourceSpec] = field(default_factory=list)  # Optional custom art for Build-1..4 (sets 80..83)
 
     # Core stats
     cost: int = 800
@@ -156,10 +157,12 @@ class UnitSpec:
             kind="homm3_def",
             archive="H3sprite.lod",
             entry="AH10_.def",
-            scale=0.65,
+            scale=1.10,
             fill_selection_holes=False,
         )
     )
+    dead_art_mode: str = "gravestone"  # "gravestone" | "custom" | "last_frame"
+    dead_art: ArtSourceSpec | None = None
 
     # Combat & movement stats
     max_hp: int = 120

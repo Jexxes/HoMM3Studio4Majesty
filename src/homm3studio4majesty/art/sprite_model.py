@@ -11,7 +11,7 @@ from ..formats.h3_def import H3Def
 from ..formats.h3_pak import H3Pak
 from ..formats.imag import DIRECTION_NAMES, ImagSet, read_imag
 from ..formats.setnames import SetNameTable
-from ..formats.tile import decode_splt, decode_tile_rgba, parse_tile_header
+from ..formats.tile import TileHeader, decode_inline_palette, decode_splt, decode_tile_rgba, parse_tile_header
 
 
 @dataclass
@@ -126,6 +126,42 @@ def _alpha_over_inplace(dst: np.ndarray, src: np.ndarray, dx: int, dy: int) -> N
     dst[dy0 : dy0 + ch, dx0 : dx0 + cw, 3] = np.clip(out_a[:, :, 0] * 255.0, 0, 255).astype(np.uint8)
 
 
+def _resolve_tile_palette(
+    cam: CamArchive,
+    tile_blob: bytes,
+    th: TileHeader,
+    pal_cache: dict[int, np.ndarray],
+) -> np.ndarray:
+    """Resolve an 8-bit tile's `(256, 3)` palette from inline data, `SPLT`, `PALT`, or grayscale fallback."""
+    if th.inline == 1:
+        inline_pal = decode_inline_palette(tile_blob, th)
+        if inline_pal is not None:
+            pal_cache.setdefault(-1, inline_pal)
+            return inline_pal
+
+    cached = pal_cache.get(th.pal)
+    if cached is not None:
+        return cached
+
+    splt_entries = cam.entries("SPLT")
+    if 0 <= th.pal < len(splt_entries):
+        pal = decode_splt(cam.get_by_index("SPLT", th.pal))
+        pal_cache[th.pal] = pal
+        return pal
+
+    palt_entries = cam.entries("PALT")
+    if 0 <= th.pal < len(palt_entries):
+        palt_blob = cam.get_by_index("PALT", th.pal)
+        if len(palt_blob) >= 8 + 256 * 4:
+            pal = decode_splt(palt_blob)
+            pal_cache[th.pal] = pal
+            return pal
+
+    fallback = np.repeat(np.arange(256, dtype=np.uint8)[:, None], 3, axis=1)
+    pal_cache[th.pal] = fallback
+    return fallback
+
+
 def _decode_imag_block_layers(
     cam: CamArchive,
     imag_set: ImagSet,
@@ -149,10 +185,7 @@ def _decode_imag_block_layers(
             except (KeyError, IndexError):
                 continue
             th = parse_tile_header(tile_blob)
-            pal = pal_cache.get(th.pal)
-            if pal is None:
-                pal = decode_splt(cam.get_by_index("SPLT", th.pal))
-                pal_cache[th.pal] = pal
+            pal = _resolve_tile_palette(cam, tile_blob, th, pal_cache)
             _, pic, shad = decode_tile_rgba(tile_blob, pal, as_shadow_layer=ref.is_shadow)
             px = ox + ref.dx - th.hx
             py = oy + ref.dy - th.hy

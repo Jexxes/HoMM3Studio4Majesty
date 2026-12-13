@@ -13,6 +13,7 @@ from ..model.project import QuestProject
 
 FORBIDDEN_EXTENSIONS = frozenset({".cam", ".lod", ".def", ".pak", ".bcd", ".q", ".snd", ".vid"})
 IMAGE_EXTENSIONS = frozenset({".png", ".psd", ".bmp", ".tga", ".pcx", ".dds", ".jpg", ".jpeg"})
+AUDIO_EXTENSIONS = frozenset({".wav", ".mp3", ".ogg"})
 FORBIDDEN_FILENAMES = frozenset({"settings.local.json"})
 EXCLUDED_DIRS = frozenset({".venv", "__pycache__", ".pytest_cache", "local_builds", "exports", "cache", ".git"})
 
@@ -44,6 +45,8 @@ def scan_for_art_leaks(
             violations.append(f"{rel} (forbidden game archive/binary extension '{ext_lower}')")
         elif ext_lower in IMAGE_EXTENSIONS and rel not in allowed:
             violations.append(f"{rel} (unapproved image/PSD asset '{ext_lower}')")
+        elif ext_lower in AUDIO_EXTENSIONS and rel not in allowed:
+            violations.append(f"{rel} (unapproved audio asset '{ext_lower}')")
 
     return sorted(violations)
 

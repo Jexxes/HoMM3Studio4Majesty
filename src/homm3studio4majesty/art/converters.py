@@ -30,6 +30,7 @@ from ..formats.imag import (
 from ..formats.setnames import SetNameTable
 from ..formats.tile import (
     MAX_PALETTE_COLORS,
+    decode_splt,
     encode_raw_tile,
     encode_rle_tile,
     encode_splt,
@@ -128,13 +129,13 @@ def load_art_source(
     raise ValueError(f"Unknown art source kind: {art.kind}")
 
 
-def _scale_frame(fr: SpriteFrame, scale: float) -> SpriteFrame:
+def _scale_frame(fr: SpriteFrame, scale: float, *, smooth: bool = False) -> SpriteFrame:
     if abs(scale - 1.0) < 1e-4:
         return fr
     nw = max(1, int(round(fr.width * scale)))
     nh = max(1, int(round(fr.height * scale)))
-    # Use Lanczos when downscaling HD art, Nearest when upscaling crisp pixel art
-    resample = Image.Resampling.LANCZOS if scale < 1.0 else Image.Resampling.NEAREST
+    # Use Lanczos when downscaling HD art or when smooth scaling is requested (e.g. buildings), Nearest for crisp pixel art
+    resample = Image.Resampling.LANCZOS if (smooth or scale < 1.0) else Image.Resampling.NEAREST
     pic = np.asarray(Image.fromarray(fr.picture, mode="RGBA").resize((nw, nh), resample), dtype=np.uint8)
     shad = np.asarray(
         Image.fromarray(fr.shadow, mode="L").resize((nw, nh), Image.Resampling.NEAREST), dtype=np.uint8
@@ -222,6 +223,28 @@ def _copy_template_set(
     return cloned
 
 
+def _anchor_building_frame(
+    fr: SpriteFrame,
+    footprint: tuple[int, int, int, int],
+    offset_x: int,
+    offset_y: int,
+) -> tuple[int, int]:
+    """Compute `(hx, hy)` placing bottom-center of opaque pixels on the footprint front edge."""
+    ys, xs = np.nonzero(fr.picture[:, :, 3] >= 128)
+    if len(xs) > 0:
+        cx = int((xs.min() + xs.max()) // 2)
+        bottom_y = int(ys.max())
+    else:
+        cx, bottom_y = fr.width // 2, fr.height - 1
+    fp_cx = (footprint[0] + footprint[2]) // 2
+    fp_bottom = footprint[3]
+    hx = cx - fp_cx - offset_x
+    hy = bottom_y - fp_bottom - offset_y
+    fr.hx = hx
+    fr.hy = hy
+    return hx, hy
+
+
 def convert_building_to_bundle(spec: BuildingSpec, pool: ArchivePool) -> dict:
     """Convert a `BuildingSpec` into a Majesty `.cam` bundle inheriting footprint, rubble, dust & fire."""
     tpl_cam, tpl_imag_bytes = pool.find_majesty_imag(spec.template_building_id)
@@ -251,27 +274,25 @@ def convert_building_to_bundle(spec: BuildingSpec, pool: ArchivePool) -> dict:
         fp_w = max(32, footprint[2] - footprint[0])
         scale = fp_w / max(1, opaque_w)
 
-    scaled = _scale_frame(fr0, scale)
+    scaled = _scale_frame(fr0, scale, smooth=True)
+    hx, hy = _anchor_building_frame(scaled, footprint, spec.art.offset_x, spec.art.offset_y)
 
-    # Stand bottom-center of opaque pixels on footprint front edge (center_x, footprint_y1)
-    ys, xs = np.nonzero(scaled.picture[:, :, 3] >= 128)
-    if len(xs) > 0:
-        cx = int((xs.min() + xs.max()) // 2)
-        bottom_y = int(ys.max())
-    else:
-        cx, bottom_y = scaled.width // 2, scaled.height - 1
+    # Optional custom construction stages (sets 80..83)
+    stage_frames: list[SpriteFrame] = []
+    for stage_art in spec.build_stage_arts[:4]:
+        st_sprite = load_art_source(stage_art, pool, expand_map_hero_8dir=False)
+        st_fr = st_sprite.first_frame()
+        if st_fr is None:
+            raise ValueError(f"Construction stage art for building '{spec.name}' has no frames")
+        st_scale = stage_art.scale if stage_art.scale > 0.0 else scale
+        st_scaled = _scale_frame(st_fr, st_scale, smooth=True)
+        _anchor_building_frame(st_scaled, footprint, stage_art.offset_x, stage_art.offset_y)
+        stage_frames.append(st_scaled)
 
-    fp_cx = (footprint[0] + footprint[2]) // 2
-    fp_bottom = footprint[3]
-    hx = cx - fp_cx - spec.art.offset_x
-    hy = bottom_y - fp_bottom - spec.art.offset_y
-    scaled.hx = hx
-    scaled.hy = hy
-
-    # Quantize main building + 100x100 icon
+    # Quantize main building + 100x100 icon + optional construction stages
     icon_fr = _make_icon_100x100(scaled)
     pal_rgb, encoded_list = quantize_sprite_frames(
-        [scaled, icon_fr], max_colors=min(MAX_PALETTE_COLORS, spec.art.max_colors)
+        [scaled, icon_fr, *stage_frames], max_colors=min(MAX_PALETTE_COLORS, spec.art.max_colors)
     )
     bldg_idx, bldg_mask = encoded_list[0]
     icon_idx, _ = encoded_list[1]
@@ -291,11 +312,17 @@ def convert_building_to_bundle(spec: BuildingSpec, pool: ArchivePool) -> dict:
         encode_rle_tile(scaled.width, scaled.height, bldg_idx, bldg_mask, hx, hy, pal=2),
         encode_raw_tile(100, 100, icon_idx, pal=0),
     ]
+    stage_tile_ids: list[int] = []
+    for st_fr, (st_idx, st_mask) in zip(stage_frames, encoded_list[2:]):
+        stage_tile_ids.append(len(tiles))
+        tiles.append(encode_rle_tile(st_fr.width, st_fr.height, st_idx, st_mask, st_fr.hx, st_fr.hy, pal=0))
 
-    # Replace intact/damage/icon sets with our new tiles; keep rubble (224), crumble (240), build (80..83), fire overlays
+    # Replace intact/damage/icon sets with our new tiles; keep rubble (224), crumble (240), fire overlays,
+    # and replace build (80..83) when custom build_stage_arts are provided
     intact_sets = {192, 208, 209, 400, 96, 97}
     mid_dmg_sets = {98, 99}
     heavy_dmg_sets = {100, 101, 102, 103}
+    build_sets = {80, 81, 82, 83}
 
     out_sets: list[ImagSet] = []
     tpl_tile_map: dict[int, int] = {}
@@ -316,8 +343,15 @@ def convert_building_to_bundle(spec: BuildingSpec, pool: ArchivePool) -> dict:
                 blk.layers = 1
                 blk.frames = [ImagFrameRef(0, 0, 3, 0)]
             out_sets.append(cloned)
+        elif stage_tile_ids and sid in build_sets:
+            tid = stage_tile_ids[min(sid - 80, len(stage_tile_ids) - 1)]
+            cloned = copy.deepcopy(tpl_s)
+            for blk in cloned.blocks:
+                blk.layers = 1
+                blk.frames = [ImagFrameRef(0, 0, tid, 0)]
+            out_sets.append(cloned)
         else:
-            # Keep rubble (224), crumble (240), build stages (80..83), and fire overlays (0x01000000+n)
+            # Keep rubble (224), crumble (240), build stages (80..83 if no override), and fire overlays (0x01000000+n)
             out_sets.append(_copy_template_set(tpl_s, tpl_cam, tiles, pals, tpl_tile_map, tpl_pal_map))
 
     new_imag = ImagSprite(tpl_imag.version, tpl_imag.header_raw, out_sets)
@@ -335,7 +369,7 @@ def convert_unit_to_bundle(spec: UnitSpec, pool: ArchivePool) -> dict:
     tpl_imag = read_imag(tpl_imag_bytes)
 
     src_sprite = load_art_source(spec.art, pool, expand_map_hero_8dir=True)
-    scale = spec.art.scale if spec.art.scale > 0.0 else 0.65
+    scale = spec.art.scale if spec.art.scale > 0.0 else 1.10
 
     # Scale all frames and ensure 8 directions
     scaled_sets: dict[int, AnimationSet] = {}
@@ -400,11 +434,30 @@ def convert_unit_to_bundle(spec: UnitSpec, pool: ArchivePool) -> dict:
                 frames_to_encode.append(fr)
                 frame_is_raw.append(False)
 
+    dead_mode = spec.dead_art_mode or "gravestone"
     dead_tid: int | None = None
     if tpl_imag.get_set(224):
-        dead_tid = len(frames_to_encode)
-        frames_to_encode.append(south_dead)
-        frame_is_raw.append(False)
+        if dead_mode == "custom" and spec.dead_art is not None:
+            d_sprite = load_art_source(spec.dead_art, pool, expand_map_hero_8dir=False)
+            d_fr = d_sprite.first_frame()
+            if d_fr is None:
+                raise ValueError(f"Custom dead art for unit '{spec.name}' has no frames")
+            d_scale = spec.dead_art.scale if spec.dead_art.scale > 0.0 else 1.0
+            d_scaled = _scale_frame(d_fr, d_scale)
+            ys, xs = np.nonzero(d_scaled.picture[:, :, 3] >= 128)
+            if len(xs) > 0:
+                d_scaled.hx = int((xs.min() + xs.max()) // 2) - spec.dead_art.offset_x
+                d_scaled.hy = int(ys.max()) - spec.dead_art.offset_y
+            else:
+                d_scaled.hx = d_scaled.width // 2 - spec.dead_art.offset_x
+                d_scaled.hy = d_scaled.height - 1 - spec.dead_art.offset_y
+            dead_tid = len(frames_to_encode)
+            frames_to_encode.append(d_scaled)
+            frame_is_raw.append(False)
+        elif dead_mode == "last_frame":
+            dead_tid = len(frames_to_encode)
+            frames_to_encode.append(south_dead)
+            frame_is_raw.append(False)
 
     hotspot_tid: int | None = None
     if tpl_imag.get_set(400):
@@ -451,12 +504,37 @@ def convert_unit_to_bundle(spec: UnitSpec, pool: ArchivePool) -> dict:
                     for k in range(n_tpl)
                 ]
             out_sets.append(cloned)
-        elif sid == 224 and dead_tid is not None:
-            cloned = copy.deepcopy(tpl_s)
-            for blk in cloned.blocks:
-                blk.layers = 1
-                blk.frames = [ImagFrameRef(0, 0, dead_tid, 0)]
-            out_sets.append(cloned)
+        elif sid == 224:
+            if dead_tid is not None:
+                cloned = copy.deepcopy(tpl_s)
+                for blk in cloned.blocks:
+                    blk.layers = 1
+                    blk.frames = [ImagFrameRef(0, 0, dead_tid, 0)]
+                out_sets.append(cloned)
+            elif dead_mode == "gravestone":
+                avl_cam, avl_raw = pool.find_majesty_imag("AVL1")
+                avl_set = read_imag(avl_raw).get_set(224)
+                if avl_set is not None:
+                    grave_tile_map: dict[int, int] = {}
+                    grave_pal_map: dict[int, int] = {}
+                    grave_set = _copy_template_set(
+                        avl_set, avl_cam, tiles, pals, grave_tile_map, grave_pal_map
+                    )
+                    if spec.kind != "hero":
+                        for new_pidx in grave_pal_map.values():
+                            arr = decode_splt(pals[new_pidx])
+                            buf = bytearray(pals[new_pidx])
+                            for ci in range(1, MAX_PALETTE_COLORS):
+                                off = 8 + 4 * ci
+                                buf[off] = int(arr[ci, 0] * 0.72)
+                                buf[off + 1] = int(arr[ci, 1] * 0.52)
+                                buf[off + 2] = int(arr[ci, 2] * 0.58)
+                            pals[new_pidx] = bytes(buf)
+                    out_sets.append(grave_set)
+                else:
+                    out_sets.append(_copy_template_set(tpl_s, tpl_cam, tiles, pals, tpl_tile_map, tpl_pal_map))
+            else:
+                out_sets.append(_copy_template_set(tpl_s, tpl_cam, tiles, pals, tpl_tile_map, tpl_pal_map))
         elif sid == 400 and hotspot_tid is not None:
             cloned = copy.deepcopy(tpl_s)
             for blk in cloned.blocks:
@@ -668,11 +746,11 @@ HOMM3_NOTABLE_EFFECTS: list[tuple[str, str, str, float]] = [
     ("C03SPA0.def", "Lightning Bolt", "bolt", 1.0),
     ("C03SPA1.def", "Lightning Hit Sparks", "center", 1.0),
     ("C07SPF0.def", "Fireball Explosion", "center", 0.75),
-    ("C06SPA0.def", "Frost Ring", "center", 0.7),
+    ("C06SPW0.def", "Frost Ring", "center", 0.7),
     ("C09SPF0.def", "Inferno", "center", 0.7),
     ("C10SPA0.def", "Chain Lightning", "center", 0.75),
     ("C05SPE0.def", "Implosion", "center", 0.7),
-    ("C02SPW0.def", "Cure", "center", 0.75),
+    ("C03SPW0.def", "Cure", "center", 0.75),
     ("C13SPW0.def", "Prayer", "foot", 0.75),
     ("C14SPE0.def", "Animate Dead", "foot", 0.75),
 ]
@@ -702,7 +780,12 @@ def _clean_stray_marker_rows(fr: SpriteFrame) -> SpriteFrame:
 
 def convert_effect_to_bundle(spec: EffectSpec, pool: ArchivePool) -> dict:
     """Convert an `EffectSpec` (Overlay or Projectile) into a Majesty `.cam` bundle."""
-    default_tpl = "WPa2" if spec.kind == "projectile" else "HRB1"
+    if spec.kind == "projectile":
+        default_tpl = "WPa2"
+    elif spec.anchor_mode == "bolt":
+        default_tpl = "WRC1"
+    else:
+        default_tpl = "HRB1"
     tpl_id = (spec.template_effect_id or default_tpl).strip()
     try:
         _, tpl_imag_bytes = pool.find_majesty_imag(tpl_id)

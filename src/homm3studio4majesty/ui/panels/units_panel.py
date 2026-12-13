@@ -299,7 +299,7 @@ class UnitsPanel(QWidget):
         self.art_kind_combo.setCurrentText(u.art.kind)
         self.art_arch_edit.setText(u.art.archive)
         self.art_entry_edit.setText(u.art.entry)
-        self.scale_spin.setValue(u.art.scale if u.art.scale > 0 else 0.65)
+        self.scale_spin.setValue(u.art.scale if u.art.scale > 0 else 1.10)
         self.hp_spin.setValue(u.max_hp)
         self.spd_spin.setValue(u.speed)
         self.atk_spin.setValue(u.attack)
@@ -413,7 +413,7 @@ class UnitsPanel(QWidget):
                 kind="homm3_def",
                 archive="H3sprite.lod",
                 entry="AH00_.def" if is_hero else "AH10_.def",
-                scale=0.65,
+                scale=1.25 if is_boss else 1.10,
                 fill_selection_holes=False,
             ),
             max_hp=24 if is_hero else (450 if is_boss else 110),

@@ -115,6 +115,8 @@ class MainWindow(QMainWindow):
         file_menu = self.menuBar().addMenu("&File")
         file_menu.addAction("&New Blank Project", self._new_project)
         file_menu.addAction("Load &Starter Sample Project", self._load_sample)
+        file_menu.addAction("Load &All-Factions Template (9 Factions + Conflux)", self._load_all_factions_template)
+        file_menu.addAction("Load &Quest: The Blade of Armageddon (3-Act Story)", self._load_blade_quest)
         file_menu.addAction("&Open Project...", self._open_project)
         file_menu.addAction("&Save Project...", self._save_project)
         file_menu.addSeparator()
@@ -178,6 +180,14 @@ class MainWindow(QMainWindow):
     def _load_sample(self) -> None:
         self.project_path = None
         self._apply_project(QuestProject.create_starter_sample())
+
+    def _load_all_factions_template(self) -> None:
+        self.project_path = None
+        self._apply_project(QuestProject.create_all_factions_template())
+
+    def _load_blade_quest(self) -> None:
+        self.project_path = None
+        self._apply_project(QuestProject.create_armageddons_blade_quest())
 
     def _open_project(self) -> None:
         start = str(STUDIO_ROOT / "projects")

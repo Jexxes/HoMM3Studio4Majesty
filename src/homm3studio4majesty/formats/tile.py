@@ -38,10 +38,17 @@ class TileHeader:
 
 
 def parse_tile_header(data: bytes) -> TileHeader:
-    ty, h, w, stride, flags, hx, hy, n, f16, _u18, inline, pal, _u24 = struct.unpack_from(
-        "<4HH2h6H", data, 0
+    ty, h, w, stride, flags, hx, hy, n, f16, _u18, inline, pal = struct.unpack_from(
+        "<4HH2h4HI", data, 0
     )
     return TileHeader(ty, h, w, stride, flags, hx, hy, n, f16, inline, pal)
+
+
+def decode_inline_palette(data: bytes, hdr: TileHeader) -> np.ndarray | None:
+    """Decode a tile's inline `SPLT` palette if `hdr.inline == 1` and bounds are valid."""
+    if hdr.inline == 1 and hdr.pal + 8 + 256 * 4 <= len(data):
+        return decode_splt(data[hdr.pal :])
+    return None
 
 
 def tile_set_palette(data: bytes, pal: int) -> bytes:
@@ -82,9 +89,10 @@ def decode_tile_indices(data: bytes) -> tuple[TileHeader, np.ndarray, np.ndarray
     mask = np.zeros((h, w), dtype=np.uint8)
     d = TILE_HEADER_SIZE
 
-    if hdr.tile_type == 1:
+    if hdr.tile_type in (1, 2):
+        stride = hdr.stride or w
         for y in range(h):
-            row_start = d + y * hdr.stride
+            row_start = d + y * stride
             idx[y, :] = np.frombuffer(data, dtype=np.uint8, offset=row_start, count=w)
         mask[:, :] = 1
         return hdr, idx, mask

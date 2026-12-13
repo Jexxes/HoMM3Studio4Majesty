@@ -22,6 +22,19 @@ Project definitions (`*.project.json`) store only asset names, stats, and quest 
 - **Content Editors:** Custom buildable buildings, guilds/embassies, lairs, monsters, bosses, recruitable heroes, special/shop items (`TransferScript`), overlays/projectiles, hero/monster `Actions`, and sovereign spell overrides.
 - **Quest Editor & Builder:** Map `.q` template selection + `RGSeditor.exe` launcher, building restrictions, timed/repeating enemy waves, victory objectives, localized strings, `Gplbcc.exe` compilation, safe installation to `Documents\My Games\MajestyHD\Quests\`, and clean public-release `.zip` packaging.
 
+## Included Quests
+
+- **`projects/HoMM3BladeQuest.project.json` — *HoMM3 Quest: The Blade of Armageddon***
+  - 4 playable embassies (Castle, Rampart, Tower, Conflux) and 5 hostile faction strongholds (Inferno, Necropolis, Dungeon, Stronghold, Fortress).
+  - 6 HoMM3 spells (*Death Ripple*, *Lightning Bolt*, *Bless*, *Cure*, *Fireball*, *Frost Ring*), 7 HoMM3 artifacts, hero & enemy gravestones, and a 3-act finale against Xeron for Armageddon's Blade.
+- **`projects/HoMM3AllFactions.project.json` — *HoMM3 All Factions: Clash of Erathia***
+  - All 9 Heroes III towns and 18 hero classes in an open sandbox template.
+
+Build & install **The Blade of Armageddon** in one command (requires your local Majesty Gold HD and HoMM3 installations configured):
+```powershell
+.\.venv\Scripts\python.exe -m homm3studio4majesty build projects\HoMM3BladeQuest.project.json --install
+```
+
 ## Screenshots
 
 ### 1. Unified Asset Browser

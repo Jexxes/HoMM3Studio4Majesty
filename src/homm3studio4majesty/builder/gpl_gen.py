@@ -699,6 +699,7 @@ def _spell_gpl_lines(sp: SpellSpec) -> list[str]:
             "declare",
             "begin",
             "  if (($IsValidGamePiece(target) == False) || $IsDead(target)) return;",
+            "  if ((target == thisAgent) || ($GetUnitPlayerNumber(target) == $GetUnitPlayerNumber(thisAgent))) return;",
         ]
         if ov:
             out.append(f'  $CreateEffector(target, "{ov}", 0);')
@@ -715,34 +716,16 @@ def _spell_gpl_lines(sp: SpellSpec) -> list[str]:
         out = [
             f"Function {fn}(agent thisAgent, agent target)",
             "declare",
-            "  list heroes, monsters;",
-            "  agent victim, center;",
-            "  integer casterPlayer;",
+            "  list enemies;",
+            "  agent victim;",
             "begin",
             "  if (($IsValidGamePiece(thisAgent) == False) || $IsDead(thisAgent)) return;",
-            "  casterPlayer = $GetUnitPlayerNumber(thisAgent);",
-            "  center = thisAgent;",
-            "  if ($IsValidGamePiece(target)) center = target;",
-            f'  $ListObjects(center, "hero", {int(sp.aoe_radius)}, heroes);',
-            f'  $ListObjects(center, "monster", {int(sp.aoe_radius)}, monsters);',
-            "  foreach victim in heroes do",
+            f"  enemies = $compile_enemies(thisAgent, {int(sp.aoe_radius)});",
+            "  foreach victim in enemies do",
             "  begin",
-            "    if (($IsDead(victim) == False) && ($GetUnitPlayerNumber(victim) != casterPlayer))",
+            "    if (($IsDead(victim) == False) && (victim != thisAgent))",
             "    begin",
         ]
-        if ov:
-            out.append(f'      $CreateEffector(victim, "{ov}", 0);')
-        out.extend(
-            [
-                f"      $spell_attack(thisAgent, victim, {int(sp.power)});",
-                "    end",
-                "  end",
-                "  foreach victim in monsters do",
-                "  begin",
-                "    if (($IsDead(victim) == False) && ($GetUnitPlayerNumber(victim) != casterPlayer))",
-                "    begin",
-            ]
-        )
         if ov:
             out.append(f'      $CreateEffector(victim, "{ov}", 0);')
         out.extend(

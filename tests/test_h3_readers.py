@@ -112,3 +112,36 @@ def test_homm3_hd_pak_decoding() -> None:
         assert fr is not None and fr.width > 0 and fr.height > 0
     finally:
         pak.close()
+
+
+def test_h3_sprite_catalog_categorization() -> None:
+    from homm3studio4majesty.formats.h3_catalog import (
+        classify_h3_sprite,
+        classify_majesty_imag,
+        format_h3_display_label,
+    )
+
+    for i in range(18):
+        cat, label = classify_h3_sprite(f"AH{i:02d}_.def")
+        assert cat == "Map Heroes (AH)"
+        assert label
+    assert classify_h3_sprite("AH17_.def") == ("Map Heroes (AH)", "Conflux Elementalist")
+    assert classify_h3_sprite("CH17.def") == ("Combat Heroes (CH)", "Conflux Elementalist (Combat)")
+    assert classify_h3_sprite("AVChforZ.def") == ("Towns & Castles (AVC)", "Conflux")
+    assert classify_h3_sprite("AVCCASZ0.def") == ("Towns & Castles (AVC)", "Castle")
+    assert classify_h3_sprite("AVA0098.def") == ("Artifacts (AVA)", "Boots of Speed")
+    assert classify_h3_sprite("C03SPA1.def") == ("Spells & Effects", "Lightning Hit Sparks")
+    assert classify_h3_sprite("C04SPE0.def") == ("Spells & Effects", "Death Ripple")
+    assert classify_h3_sprite("CCAVLR.def")[0] == "Combat Creatures"
+    assert classify_h3_sprite("AVGcavl0.def")[0] == "Map Buildings & Dwellings"
+    assert classify_h3_sprite("AVWdrag0.def")[0] == "Map Monsters (AVW)"
+    assert classify_h3_sprite("AVLtr1.def")[0] == "Landscape & Resources"
+    # Extensionless HD .pak names
+    assert classify_h3_sprite("AVCDUNZ0") == ("Towns & Castles (AVC)", "Dungeon")
+    assert classify_h3_sprite("AH10_") == ("Map Heroes (AH)", "Dungeon Overlord")
+    assert "Conflux Elementalist" in format_h3_display_label("AH17_.def")
+
+    assert classify_majesty_imag("ABV1") == "Buildings & Lairs"
+    assert classify_majesty_imag("AVL1") == "Heroes & Monsters"
+    assert classify_majesty_imag("WRC2") == "Spells & Effects"
+    assert classify_majesty_imag("DX00") == "UI & Other"

@@ -97,3 +97,34 @@ def test_q_template_header_patch() -> None:
     assert shorter.endswith(b"SHORT\x00rest_of_file")
     with pytest.raises(ValueError):
         patch_q_entry_name(fake_q, "WAY_TOO_LONG_ENTRY_NAME")
+
+
+ADDINTERFACE_CAM = CFG.data_dir / "addinterface.cam"
+ADDINTERFACE_SE_CAM = CFG.data_dir / "addinterface_se.cam"
+
+
+@pytest.mark.skipif(not ADDINTERFACE_CAM.exists(), reason="Majesty Data/addinterface.cam not found")
+def test_addinterface_inline_palette_and_tile_type2_decode() -> None:
+    import numpy as np
+    from homm3studio4majesty.art.sprite_model import load_from_cam
+
+    cam = CamArchive(ADDINTERFACE_CAM)
+    for imag_id in ("DX00", "DXS0"):
+        spr = load_from_cam(cam, imag_id)
+        assert spr.sets
+        assert spr.palette_rgb is not None
+        assert spr.palette_rgb.shape == (256, 3)
+        fr = spr.first_frame()
+        assert fr is not None
+        assert np.any(fr.picture[:, :, 3] >= 128)
+
+    if ADDINTERFACE_SE_CAM.exists():
+        cam_se = CamArchive(ADDINTERFACE_SE_CAM)
+        for e in cam_se.entries("IMAG"):
+            spr = load_from_cam(cam_se, e.id_str)
+            assert spr.sets
+            assert spr.palette_rgb is not None
+            assert spr.palette_rgb.shape == (256, 3)
+            fr = spr.first_frame()
+            assert fr is not None
+            assert np.any(fr.picture[:, :, 3] >= 128)

@@ -26,6 +26,13 @@ from ...art.exporters import export_layered_psd, export_png_sequence, export_spr
 from ...art.sprite_model import SpriteFrame, UnifiedSprite, load_from_cam, load_from_def, load_from_pak
 from ...config import StudioConfig
 from ...formats.cam import CamArchive
+from ...formats.h3_catalog import (
+    H3_CATEGORIES,
+    MAJESTY_CATEGORIES,
+    classify_h3_sprite,
+    classify_majesty_imag,
+    format_h3_display_label,
+)
 from ...formats.h3_def import H3Def
 from ...formats.h3_lod import H3Lod
 from ...formats.h3_pak import H3Pak
@@ -49,7 +56,7 @@ class BrowserPanel(QWidget):
         self._cam_cache: dict[Path, CamArchive] = {}
         self._lod_cache: dict[Path, H3Lod] = {}
         self._pak_cache: dict[Path, H3Pak] = {}
-        self._all_items: list[tuple[str, str]] = []  # (display_label, key)
+        self._all_items: list[tuple[str, str, str]] = []  # (display_label, key, category)
         self._current_sprite: UnifiedSprite | None = None
         self._warrior_ref: SpriteFrame | None = None
 
@@ -70,6 +77,11 @@ class BrowserPanel(QWidget):
         self.source_combo = QComboBox()
         self.source_combo.currentIndexChanged.connect(self._on_source_changed)
         ll.addWidget(self.source_combo)
+
+        ll.addWidget(QLabel("Category:"))
+        self.category_combo = QComboBox()
+        self.category_combo.currentIndexChanged.connect(self._apply_filter)
+        ll.addWidget(self.category_combo)
 
         self.filter_edit = QLineEdit()
         self.filter_edit.setPlaceholderText("Filter sprites (e.g. AH00, AVCDUNG, BBH1, AVL1)...")
@@ -203,12 +215,17 @@ class BrowserPanel(QWidget):
         self.source_combo.blockSignals(True)
         self.source_combo.clear()
 
-        # Majesty .cam files
+        # Majesty .cam files (maindata first so Studio opens on unit/building sprites)
         for folder_label, folder in (("Majesty Data", self.config.data_dir), ("Majesty MX", self.config.data_mx_dir)):
             if folder.exists():
-                for p in sorted(folder.glob("*.cam")):
-                    if "maindata" in p.name.lower() or "interface" in p.name.lower() or "xqd1" in p.name.lower():
-                        self._sources.append((f"[{folder_label}] {p.name}", "cam", p))
+                cams = [
+                    p
+                    for p in folder.glob("*.cam")
+                    if "maindata" in p.name.lower() or "interface" in p.name.lower() or "xqd1" in p.name.lower()
+                ]
+                cams.sort(key=lambda p: (0 if "maindata" in p.name.lower() else 1, p.name.lower()))
+                for p in cams:
+                    self._sources.append((f"[{folder_label}] {p.name}", "cam", p))
 
         # HoMM3 Complete .lod files
         h3_dir = Path(self.config.homm3_data_dir) if self.config.homm3_data_dir else None
@@ -233,37 +250,57 @@ class BrowserPanel(QWidget):
 
     def _on_source_changed(self, idx: int) -> None:
         self._all_items.clear()
-        if idx < 0 or idx >= len(self._sources):
-            self._apply_filter()
-            return
-        _label, kind, path = self._sources[idx]
-        try:
-            if kind == "cam":
-                cam = self._cam_cache.get(path) or CamArchive(path)
-                self._cam_cache[path] = cam
-                for e in cam.entries("IMAG"):
-                    disp = f"{e.id_str}  —  {e.name}" if e.name else e.id_str
-                    self._all_items.append((disp, e.id_str))
-            elif kind == "lod":
-                lod = self._lod_cache.get(path) or H3Lod(path)
-                self._lod_cache[path] = lod
-                for nm in sorted(lod.names(".def"), key=str.lower):
-                    self._all_items.append((nm, nm))
-            elif kind == "pak":
-                pak = self._pak_cache.get(path) or H3Pak(path)
-                self._pak_cache[path] = pak
-                for nm in sorted(pak.names(), key=str.lower):
-                    self._all_items.append((nm, nm))
-        except Exception as exc:
-            QMessageBox.warning(self, "Archive Load Error", f"Could not open {path}:\n{exc}")
+        kind = ""
+        if 0 <= idx < len(self._sources):
+            _label, kind, path = self._sources[idx]
+            try:
+                if kind == "cam":
+                    cam = self._cam_cache.get(path) or CamArchive(path)
+                    self._cam_cache[path] = cam
+                    for e in cam.entries("IMAG"):
+                        disp = f"{e.id_str}  —  {e.name}" if e.name else e.id_str
+                        cat = classify_majesty_imag(e.id_str)
+                        self._all_items.append((disp, e.id_str, cat))
+                elif kind == "lod":
+                    lod = self._lod_cache.get(path) or H3Lod(path)
+                    self._lod_cache[path] = lod
+                    for nm in sorted(lod.names(".def"), key=str.lower):
+                        cat, _ = classify_h3_sprite(nm)
+                        self._all_items.append((format_h3_display_label(nm), nm, cat))
+                elif kind == "pak":
+                    pak = self._pak_cache.get(path) or H3Pak(path)
+                    self._pak_cache[path] = pak
+                    for nm in sorted(pak.names(), key=str.lower):
+                        cat, _ = classify_h3_sprite(nm)
+                        self._all_items.append((format_h3_display_label(nm), nm, cat))
+            except Exception as exc:
+                QMessageBox.warning(self, "Archive Load Error", f"Could not open {path}:\n{exc}")
+
+        counts: dict[str, int] = {}
+        for _, _, cat in self._all_items:
+            counts[cat] = counts.get(cat, 0) + 1
+        ordered_cats = MAJESTY_CATEGORIES if kind == "cam" else H3_CATEGORIES
+        self.category_combo.blockSignals(True)
+        self.category_combo.clear()
+        self.category_combo.addItem(f"All ({len(self._all_items)})", "")
+        for cat in ordered_cats:
+            if cat in counts:
+                self.category_combo.addItem(f"{cat} ({counts[cat]})", cat)
+        for cat in sorted(counts):
+            if cat not in ordered_cats:
+                self.category_combo.addItem(f"{cat} ({counts[cat]})", cat)
+        self.category_combo.blockSignals(False)
         self._apply_filter()
 
     def _apply_filter(self) -> None:
         q = self.filter_edit.text().strip().lower()
+        selected_cat = self.category_combo.currentData() or ""
         self.item_list.blockSignals(True)
         self.item_list.clear()
         shown = 0
-        for disp, key in self._all_items:
+        for disp, key, cat in self._all_items:
+            if selected_cat and cat != selected_cat:
+                continue
             if not q or q in disp.lower():
                 item = QListWidgetItem(disp)
                 item.setData(Qt.ItemDataRole.UserRole, key)
@@ -304,7 +341,10 @@ class BrowserPanel(QWidget):
             else:
                 return
         except Exception as exc:
-            QMessageBox.warning(self, "Sprite Decode Error", f"Failed to decode {key}:\n{exc}")
+            self._current_sprite = None
+            self.palette_view.set_palette(None)
+            self.canvas.set_frame(None)
+            self.count_lbl.setText(f"Decode error ({key}): {exc}")
             return
 
         self._current_sprite = sprite

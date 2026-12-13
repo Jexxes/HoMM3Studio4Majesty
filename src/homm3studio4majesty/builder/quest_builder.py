@@ -148,7 +148,10 @@ def build_quest_pack(
     has_projectiles = any(e.kind == "projectile" for e in project.effects)
     has_actions = any(s.kind == "action" for s in project.spells)
     if has_buildings:
-        (data_dir / f"{pfx}_Buildings.xml").write_text(generate_buildings_xml(project), encoding="utf-8")
+        (data_dir / f"{pfx}_Buildings.xml").write_text(
+            generate_buildings_xml(project),
+            encoding="utf-8",
+        )
     if has_characters:
         (data_dir / f"{pfx}_Characters.xml").write_text(generate_characters_xml(project), encoding="utf-8")
     if has_items:
@@ -168,6 +171,7 @@ def build_quest_pack(
             has_buildings=has_buildings,
             has_characters=has_characters,
             has_cam=has_cam,
+            has_textdata_cam=False,
             has_items=has_items,
             has_overlays=has_overlays,
             has_projectiles=has_projectiles,

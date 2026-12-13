@@ -273,7 +273,7 @@ class RoundTripPanel(QWidget):
         asset.art.kind = "imported_sheet"
         asset.art.archive = str(json_path)
         asset.art.entry = ""
-        if kind == "unit" and asset.art.scale == 0.65:
+        if kind == "unit" and asset.art.scale == 1.10:
             # Keep current scale (user can tweak in Tab 4)
             pass
         self.project_asset_updated.emit(kind)
