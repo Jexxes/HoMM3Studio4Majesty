@@ -95,7 +95,7 @@ def generate_install_bat(project: QuestProject) -> str:
             "  echo Build/install failed.",
             "  exit /b 1",
             ")",
-            "echo Done! Launch Majesty Gold HD and select the quest under Northern Expansion / Custom Quests.",
+            "echo Done! Launch Majesty Gold HD and select the quest under Northern Expansion -> Single Player -> Downloadable Quests.",
             "pause",
             "",
         ]

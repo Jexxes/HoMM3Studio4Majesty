@@ -26,7 +26,7 @@ from .. import __version__
 from ..builder.quest_builder import build_quest_pack, install_quest_pack
 from ..config import STUDIO_ROOT, StudioConfig, normalize_homm3_data_dir
 from ..model.project import QuestProject
-from .main_window import DARK_STYLESHEET
+from .main_window import DARK_STYLESHEET, MainWindow
 
 
 def _find_bundled_project(filename: str) -> Path | None:
@@ -76,9 +76,10 @@ class QuestInstallerWindow(QWidget):
         super().__init__(parent)
         self.config = config or StudioConfig.load()
         self._worker: _InstallWorker | None = None
+        self._studio_window: MainWindow | None = None
 
         self.setWindowTitle(f"HoMM3 Quest Installer for Majesty Gold HD v{__version__}")
-        self.resize(640, 470)
+        self.resize(660, 560)
 
         root = QVBoxLayout(self)
         root.setSpacing(10)
@@ -124,8 +125,23 @@ class QuestInstallerWindow(QWidget):
         h3_lay.addWidget(self.homm3_status)
         root.addWidget(h3_box)
 
-        # 3. Quest selection
-        q_box = QGroupBox("3. Quest to Install")
+        # 3. Majesty User Quests Folder (Auto-Detected)
+        uq_box = QGroupBox("3. Majesty Quests Folder (Auto-Detected)")
+        uq_lay = QVBoxLayout(uq_box)
+        uq_row = QHBoxLayout()
+        self.quests_dir_edit = QLineEdit(str(self.config.user_quests_dir))
+        self.quests_dir_edit.textChanged.connect(self._validate_paths)
+        uq_btn = QPushButton("Browse...")
+        uq_btn.clicked.connect(self._browse_quests_dir)
+        uq_row.addWidget(self.quests_dir_edit, stretch=1)
+        uq_row.addWidget(uq_btn)
+        uq_lay.addLayout(uq_row)
+        self.quests_dir_status = QLabel("")
+        uq_lay.addWidget(self.quests_dir_status)
+        root.addWidget(uq_box)
+
+        # 4. Quest selection
+        q_box = QGroupBox("4. Quest to Install")
         q_lay = QVBoxLayout(q_box)
         self.quest_combo = QComboBox()
         self.quest_combo.addItem("HoMM3 Quest: The Blade of Armageddon", "blade")
@@ -153,7 +169,8 @@ class QuestInstallerWindow(QWidget):
                 self.quest_combo.setCurrentIndex(idx)
         self.custom_row_widget.setVisible(self.quest_combo.currentData() == "custom")
 
-        # Install button + progress
+        # Install + Open Full Studio buttons + progress
+        btn_row = QHBoxLayout()
         self.install_btn = QPushButton("Install Quest to Majesty")
         self.install_btn.setMinimumHeight(38)
         self.install_btn.setStyleSheet(
@@ -162,7 +179,12 @@ class QuestInstallerWindow(QWidget):
             "QPushButton:disabled { background-color: #2a2d38; border-color: #3b4050; color: #7a8194; }"
         )
         self.install_btn.clicked.connect(self._start_install)
-        root.addWidget(self.install_btn)
+        self.open_studio_btn = QPushButton("Open Full Studio")
+        self.open_studio_btn.setMinimumHeight(38)
+        self.open_studio_btn.clicked.connect(self._open_full_studio)
+        btn_row.addWidget(self.install_btn, stretch=1)
+        btn_row.addWidget(self.open_studio_btn)
+        root.addLayout(btn_row)
 
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 100)
@@ -204,6 +226,28 @@ class QuestInstallerWindow(QWidget):
         if chosen:
             self.homm3_edit.setText(str(normalize_homm3_data_dir(chosen)))
 
+    def _browse_quests_dir(self) -> None:
+        chosen = QFileDialog.getExistingDirectory(
+            self, "Select MajestyHD User Quests Folder", self.quests_dir_edit.text()
+        )
+        if chosen:
+            self.quests_dir_edit.setText(chosen)
+
+    def _open_full_studio(self) -> None:
+        self.config.majesty_dir = self.majesty_edit.text().strip() or self.config.majesty_dir
+        h3_raw = self.homm3_edit.text().strip()
+        if h3_raw:
+            self.config.homm3_data_dir = str(normalize_homm3_data_dir(h3_raw))
+        uq_raw = self.quests_dir_edit.text().strip()
+        if uq_raw:
+            self.config.user_quests_dir = uq_raw
+        self.config.save()
+        if self._studio_window is None:
+            self._studio_window = MainWindow()
+        self._studio_window.show()
+        self._studio_window.raise_()
+        self._studio_window.activateWindow()
+
     def _browse_custom_project(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self, "Select Quest Project JSON", self.custom_path_edit.text(), "Project JSON (*.json)"
@@ -239,12 +283,25 @@ class QuestInstallerWindow(QWidget):
             self.homm3_status.setText("✗ Select your HoMM3 Complete folder (or its Data folder containing H3sprite.lod)")
             self.homm3_status.setStyleSheet("color: #f48771;")
 
+        uq_raw = self.quests_dir_edit.text().strip()
+        uq_dir = Path(uq_raw) if uq_raw else Path("")
+        uq_ok = bool(uq_raw)
+        if not uq_ok:
+            self.quests_dir_status.setText("✗ Select your Documents\\My Games\\MajestyHD\\Quests folder")
+            self.quests_dir_status.setStyleSheet("color: #f48771;")
+        elif uq_dir.parent.is_dir():
+            self.quests_dir_status.setText(f"✓ Existing MajestyHD folder found ({uq_dir})")
+            self.quests_dir_status.setStyleSheet("color: #6ee7a8;")
+        else:
+            self.quests_dir_status.setText(f"Will create folder on install ({uq_dir})")
+            self.quests_dir_status.setStyleSheet("color: #e5c07b;")
+
         quest_ok = True
         if self.quest_combo.currentData() == "custom":
             cp = Path(self.custom_path_edit.text().strip()) if self.custom_path_edit.text().strip() else Path("")
             quest_ok = bool(self.custom_path_edit.text().strip()) and cp.is_file()
 
-        ready = maj_ok and h3_ok and quest_ok and self._worker is None
+        ready = maj_ok and h3_ok and uq_ok and quest_ok and self._worker is None
         self.install_btn.setEnabled(ready)
         return ready
 
@@ -265,6 +322,7 @@ class QuestInstallerWindow(QWidget):
         h3_dir = normalize_homm3_data_dir(self.homm3_edit.text().strip())
         self.config.majesty_dir = str(maj_dir)
         self.config.homm3_data_dir = str(h3_dir)
+        self.config.user_quests_dir = self.quests_dir_edit.text().strip()
 
         try:
             project = self._load_selected_project()
@@ -302,7 +360,7 @@ class QuestInstallerWindow(QWidget):
                 self,
                 "Quest Installed!",
                 f"Quest installed successfully to:\n{detail}\n\n"
-                "Launch Majesty Gold HD -> The Northern Expansion -> Custom Quests to play!",
+                "Launch Majesty Gold HD -> The Northern Expansion -> Single Player -> Downloadable Quests to play!",
             )
         else:
             self.summary_lbl.setText("Installation failed.")

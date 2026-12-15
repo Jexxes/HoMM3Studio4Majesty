@@ -1067,9 +1067,16 @@ def test_quest_installer_wizard_validation(tmp_path: Path) -> None:
     assert normalize_homm3_data_dir(h3_root / "Data") == h3_root / "Data"
 
     _app = QApplication.instance() or QApplication([])
-    cfg = StudioConfig(majesty_dir=str(tmp_path / "missing"), homm3_data_dir=str(tmp_path / "missing_h3"))
+    quests_out = tmp_path / "MajestyHD_Docs" / "Quests"
+    cfg = StudioConfig(
+        majesty_dir=str(tmp_path / "missing"),
+        homm3_data_dir=str(tmp_path / "missing_h3"),
+        user_quests_dir=str(quests_out),
+    )
     win = QuestInstallerWindow(config=cfg)
     assert win.quest_combo.currentData() == "blade"
+    assert win.quests_dir_edit.text() == str(quests_out)
+    assert win.open_studio_btn.isEnabled() is True
     assert win.install_btn.isEnabled() is False
 
     # Point to parent HoMM3 folder (normalize_homm3_data_dir resolves Data/) and valid Majesty folder
@@ -1078,6 +1085,11 @@ def test_quest_installer_wizard_validation(tmp_path: Path) -> None:
     assert win.install_btn.isEnabled() is True
     assert "Ready" in win.majesty_status.text()
     assert "Ready" in win.homm3_status.text()
+    assert "Will create folder" in win.quests_dir_status.text()
+
+    quests_out.parent.mkdir(parents=True)
+    win._validate_paths()
+    assert "Existing MajestyHD folder found" in win.quests_dir_status.text()
 
     # Switching to custom requires an existing JSON file
     win.quest_combo.setCurrentIndex(win.quest_combo.findData("custom"))

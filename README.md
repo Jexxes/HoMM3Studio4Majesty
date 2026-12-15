@@ -75,9 +75,11 @@ Validate against SDK rules, inspect generated XML/GPL, compile with `Gplbcc.exe`
 
 ## Easy Installer (No Terminal Required)
 
-- **Portable `.exe` (no Python needed):** Download `HoMM3QuestInstaller_Windows.zip` from GitHub Releases, unzip it anywhere, and double-click **`HoMM3QuestInstaller.exe`**. Point it to your **Majesty Gold HD** and **HoMM3 Complete** folders (auto-detected for common Steam/GOG paths) and click **Install Quest to Majesty**.
-- **From source:** Double-click **`Install_Armageddons_Blade.bat`** (requires Python 3.12–3.14) to set up `.venv` automatically and open the same installer window.
+- **Portable `.exe` (no Python needed):** Download `HoMM3QuestInstaller_Windows.zip` from GitHub Releases, unzip it anywhere, and double-click **`HoMM3QuestInstaller.exe`**. Confirm your **Majesty Gold HD**, **HoMM3 Complete**, and **Majesty Quests** folders (all auto-detected for common Windows/Steam/GOG/OneDrive paths) and click **Install Quest to Majesty** — or click **Open Full Studio** to launch the full modding studio without Python.
+- **From source:** Double-click **`Install_Armageddons_Blade.bat`** or **`LaunchStudio.bat`** (requires Python 3.12–3.14) to set up `.venv` automatically on first run.
 - To build the portable installer `.exe` yourself, run `.\BuildInstallerExe.bat`.
+
+Then launch **Majesty Gold HD → The Northern Expansion → Single Player → Downloadable Quests**.
 
 ## Quick Start (Full Studio & CLI)
 

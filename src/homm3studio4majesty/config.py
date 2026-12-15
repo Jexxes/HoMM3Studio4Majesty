@@ -86,9 +86,22 @@ def _default_homm3_hd_data_dir() -> str:
     return _first_existing(candidates)
 
 
+def _windows_documents_dir() -> Path:
+    """Resolve the real Windows Documents folder (including OneDrive folder redirection)."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            buf = ctypes.create_unicode_buffer(260)
+            if ctypes.windll.shell32.SHGetFolderPathW(0, 5, 0, 0, buf) == 0 and buf.value:
+                return Path(buf.value)
+        except Exception:
+            pass
+    return Path.home() / "Documents"
+
+
 def _default_user_quests_dir() -> str:
-    docs = Path(os.path.expanduser("~")) / "Documents" / "My Games" / "MajestyHD" / "Quests"
-    return str(docs)
+    return str(_windows_documents_dir() / "My Games" / "MajestyHD" / "Quests")
 
 
 @dataclass

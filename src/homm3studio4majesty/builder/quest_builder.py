@@ -190,7 +190,14 @@ def build_quest_pack(
 
     cmd = [str(config.gplbcc_path), "-in", proj_file.name, "-out", f"{pfx}.bcd", "-stdout"]
     emit(f"Running SDK compiler: {' '.join(cmd)}")
-    proc = subprocess.run(cmd, cwd=str(gpl_dir), capture_output=True, text=True)
+    proc = subprocess.run(
+        cmd,
+        cwd=str(gpl_dir),
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
     if proc.stdout.strip():
         for line in proc.stdout.strip().splitlines():
             emit(f"  [Gplbcc] {line}")
