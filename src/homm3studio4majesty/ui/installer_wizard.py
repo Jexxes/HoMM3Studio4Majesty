@@ -34,7 +34,8 @@ def _find_bundled_project(filename: str) -> Path | None:
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass:
         candidates.append(Path(meipass) / "projects" / filename)
-    candidates.append(Path(__file__).resolve().parents[3] / "projects" / filename)
+    if not getattr(sys, "frozen", False):
+        candidates.append(Path(__file__).resolve().parents[3] / "projects" / filename)
     for p in candidates:
         if p.is_file():
             return p
@@ -360,7 +361,11 @@ class QuestInstallerWindow(QWidget):
                 self,
                 "Quest Installed!",
                 f"Quest installed successfully to:\n{detail}\n\n"
-                "Launch Majesty Gold HD -> The Northern Expansion -> Single Player -> Downloadable Quests to play!",
+                "How to play:\n"
+                "1. Launch Majesty Gold HD\n"
+                "2. Click The Northern Expansion (not Original Majesty)\n"
+                "3. Click Single Player -> Downloadable Quests\n"
+                "4. Select the installed quest",
             )
         else:
             self.summary_lbl.setText("Installation failed.")

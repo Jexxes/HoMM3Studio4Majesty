@@ -17,7 +17,24 @@ STUDIO_ROOT = (
     if getattr(sys, "frozen", False)
     else Path(__file__).resolve().parents[2]
 )
-LOCAL_SETTINGS_PATH = STUDIO_ROOT / "settings.local.json"
+
+
+def _writable_app_dir() -> Path:
+    """Use `STUDIO_ROOT` when writable, otherwise `%LOCALAPPDATA%\\HoMM3Studio4Majesty`."""
+    probe = STUDIO_ROOT / ".write_probe"
+    try:
+        STUDIO_ROOT.mkdir(parents=True, exist_ok=True)
+        probe.write_text("", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return STUDIO_ROOT
+    except OSError:
+        fallback = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "HoMM3Studio4Majesty"
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback
+
+
+APP_DATA_ROOT = _writable_app_dir()
+LOCAL_SETTINGS_PATH = APP_DATA_ROOT / "settings.local.json"
 
 
 def _first_existing(candidates: list[Path]) -> str:
@@ -50,7 +67,9 @@ def _default_majesty_dir() -> str:
         (
             r"GOG Games\Majesty Gold HD",
             r"Program Files (x86)\Steam\steamapps\common\Majesty HD",
+            r"Program Files (x86)\Steam\steamapps\common\Majesty Gold HD",
             r"SteamLibrary\steamapps\common\Majesty HD",
+            r"SteamLibrary\steamapps\common\Majesty Gold HD",
             r"Program Files (x86)\GOG Galaxy\Games\Majesty Gold HD",
             r"Games\Majesty Gold HD",
         )
@@ -65,11 +84,16 @@ def _default_homm3_data_dir() -> str:
     candidates = _drive_candidates(
         (
             r"GOG Games\HoMM 3 Complete\Data",
+            r"GOG Games\Heroes of Might and Magic 3 Complete\Data",
             r"Games\HoMM 3 Complete\Data",
+            r"Games\Heroes of Might and Magic 3 Complete\Data",
             r"Games\Heroes_3\HoMM 3 Complete\Data",
             r"Program Files (x86)\GOG Galaxy\Games\HoMM 3 Complete\Data",
+            r"Program Files (x86)\GOG Galaxy\Games\Heroes of Might and Magic 3 Complete\Data",
             r"Program Files (x86)\3DO\Heroes 3\Data",
             r"Program Files (x86)\Ubisoft\Heroes of Might and Magic III\Data",
+            r"HoMM 3 Complete\Data",
+            r"Heroes 3\Data",
         )
     )
     for p in candidates:
@@ -123,9 +147,9 @@ class StudioConfig:
         if not self.user_quests_dir:
             self.user_quests_dir = _default_user_quests_dir()
         if not self.exports_dir:
-            self.exports_dir = str(STUDIO_ROOT / "exports")
+            self.exports_dir = str(APP_DATA_ROOT / "exports")
         if not self.builds_dir:
-            self.builds_dir = str(STUDIO_ROOT / "local_builds")
+            self.builds_dir = str(APP_DATA_ROOT / "local_builds")
 
     @property
     def sdk_dir(self) -> Path:
@@ -153,6 +177,7 @@ class StudioConfig:
 
     def save(self, path: Path | None = None) -> None:
         target = path or LOCAL_SETTINGS_PATH
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
 
     @classmethod

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -23,7 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__
-from ..config import STUDIO_ROOT, StudioConfig
+from ..config import APP_DATA_ROOT, STUDIO_ROOT, StudioConfig
 from ..model.project import QuestProject
 from .panels.browser_panel import BrowserPanel
 from .panels.build_panel import BuildPanel
@@ -190,7 +191,12 @@ class MainWindow(QMainWindow):
         self._apply_project(QuestProject.create_armageddons_blade_quest())
 
     def _open_project(self) -> None:
-        start = str(STUDIO_ROOT / "projects")
+        proj_dir = STUDIO_ROOT / "projects"
+        if not proj_dir.is_dir():
+            meipass = getattr(sys, "_MEIPASS", None)
+            if meipass and (Path(meipass) / "projects").is_dir():
+                proj_dir = Path(meipass) / "projects"
+        start = str(proj_dir)
         path, _ = QFileDialog.getOpenFileName(self, "Open Studio Project", start, "Project JSON (*.json)")
         if not path:
             return
@@ -202,7 +208,7 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Open Failed", str(exc))
 
     def _save_project(self) -> None:
-        default_dir = STUDIO_ROOT / "projects"
+        default_dir = APP_DATA_ROOT / "projects"
         default_dir.mkdir(parents=True, exist_ok=True)
         start = str(self.project_path or (default_dir / f"{self.project.file_prefix}.project.json"))
         path, _ = QFileDialog.getSaveFileName(self, "Save Studio Project (Art-Free JSON)", start, "Project JSON (*.json)")
